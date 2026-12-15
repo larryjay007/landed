@@ -1,8 +1,13 @@
 #![no_std]
 //! Landed: lock tokens for an order and pay the supplier for exactly what arrived.
 //!
-//! This file is only the starting point. The order logic is added step by step, each step
-//! with tests; nothing here is a finished contract yet.
+//! This crate is built up step by step, each step with tests. So far it holds the exact money
+//! maths; the order logic follows.
+
+#[cfg(test)]
+extern crate std;
+
+pub mod math;
 
 use soroban_sdk::{contract, contractimpl};
 
