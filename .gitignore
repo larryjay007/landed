@@ -1,0 +1,17 @@
+# Build output
+target/
+dist/
+node_modules/
+
+# Secrets and local settings: never committed
+.env
+.env.*
+!.env.example
+.stellar/
+*.secret
+
+# Logs and editor files
+*.log
+.DS_Store
+.vscode/
+.idea/
