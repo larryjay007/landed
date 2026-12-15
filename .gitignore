@@ -15,3 +15,6 @@ node_modules/
 .DS_Store
 .vscode/
 .idea/
+
+# proptest writes failing inputs here; they are not kept in git
+proptest-regressions/
