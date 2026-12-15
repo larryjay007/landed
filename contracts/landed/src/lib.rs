@@ -1,15 +1,50 @@
 #![no_std]
 //! Landed: lock tokens for an order and pay the supplier for exactly what arrived.
 //!
-//! This crate is built up step by step, each step with tests. So far it holds the exact money
-//! maths; the order logic follows.
+//! The buyer locks the full value of an order. A named receiver records the quantity that arrives
+//! on each line. The supplier is paid for what was counted, at the agreed unit price, and the
+//! rest goes back to the buyer after the deadline. If the supplier disagrees with a count, an
+//! arbiter sets the quantity; the arbiter never splits money.
+//!
+//! All money maths lives in [`math`] and is exact: quantities are in thousandths of a unit,
+//! prices in the token's smallest units per whole unit, and rounding happens once per line on the
+//! running total, never per receipt.
+//!
+//! Invariant, true after every call: `paid + refunded + held == funded`, where `held` is what is
+//! still locked in the contract for this order.
 
 #[cfg(test)]
 extern crate std;
 
+mod error;
+mod events;
 pub mod math;
+mod types;
 
-use soroban_sdk::{contract, contractimpl};
+#[cfg(test)]
+mod test;
+
+pub use error::Error;
+pub use types::*;
+
+use events::{
+    OrderAccepted, OrderCancelled, OrderClosed, OrderCreated, ReceiptDisputed, ReceiptRecorded,
+    ReceiptRuled, ReceiptSettled, Refunded, Released,
+};
+use soroban_sdk::{contract, contractimpl, contracttype, token, Address, BytesN, Env, Vec};
+
+/// Extend an entry's life to about 30 days whenever it has less than about 6 days left.
+const TTL_THRESHOLD: u32 = 100_000;
+const TTL_EXTEND_TO: u32 = 500_000;
+
+#[contracttype]
+#[derive(Clone)]
+enum DataKey {
+    /// The id the next order will get.
+    NextId,
+    Order(u64),
+    Receipt(u64, u32),
+}
 
 #[contract]
 pub struct Landed;
@@ -20,18 +55,476 @@ impl Landed {
     pub fn version() -> u32 {
         1
     }
+
+    /// Create an order and lock its full value. Returns the order's id (1, 2, 3, ...).
+    ///
+    /// The buyer signs; the tokens move from the buyer to this contract in the same call, so an
+    /// order cannot exist unfunded. The order then waits for the supplier to accept.
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_order(
+        env: Env,
+        buyer: Address,
+        supplier: Address,
+        receiver: Address,
+        arbiter: Address,
+        token: Address,
+        lines: Vec<LineSpec>,
+        deadline: u64,
+        dispute_window: u64,
+    ) -> Result<u64, Error> {
+        buyer.require_auth();
+
+        // The supplier cannot count or judge their own delivery, and the arbiter cannot be
+        // anyone with a stake in the count.
+        if buyer == supplier
+            || receiver == supplier
+            || arbiter == buyer
+            || arbiter == supplier
+            || arbiter == receiver
+        {
+            return Err(Error::BadRoles);
+        }
+
+        let now = env.ledger().timestamp();
+        let latest = now.checked_add(MAX_DEADLINE_AHEAD).ok_or(Error::Overflow)?;
+        if deadline <= now || deadline > latest {
+            return Err(Error::BadDeadline);
+        }
+        if !(MIN_DISPUTE_WINDOW..=MAX_DISPUTE_WINDOW).contains(&dispute_window) {
+            return Err(Error::BadDisputeWindow);
+        }
+
+        let count = lines.len();
+        if count == 0 || count > MAX_LINES {
+            return Err(Error::BadLines);
+        }
+        let mut stored: Vec<Line> = Vec::new(&env);
+        let mut total: i128 = 0;
+        for spec in lines.iter() {
+            let label_len = spec.label.len();
+            if label_len == 0 || label_len > MAX_LABEL_BYTES {
+                return Err(Error::BadLines);
+            }
+            if spec.qty_ordered < 1
+                || spec.qty_ordered > math::MAX_QTY
+                || spec.unit_price < 1
+                || spec.unit_price > math::MAX_PRICE
+            {
+                return Err(Error::BadLines);
+            }
+            let value = math::value(spec.qty_ordered, spec.unit_price).ok_or(Error::Overflow)?;
+            if value == 0 {
+                // A line worth less than one base unit could never be paid.
+                return Err(Error::BadLines);
+            }
+            total = total.checked_add(value).ok_or(Error::Overflow)?;
+            stored.push_back(Line {
+                label: spec.label,
+                qty_ordered: spec.qty_ordered,
+                unit_price: spec.unit_price,
+                qty_settled: 0,
+                paid: 0,
+            });
+        }
+
+        let order_id: u64 = env.storage().instance().get(&DataKey::NextId).unwrap_or(1);
+        env.storage().instance().set(
+            &DataKey::NextId,
+            &(order_id.checked_add(1).ok_or(Error::Overflow)?),
+        );
+        env.storage()
+            .instance()
+            .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+
+        let order = Order {
+            buyer: buyer.clone(),
+            supplier: supplier.clone(),
+            receiver: receiver.clone(),
+            arbiter: arbiter.clone(),
+            token: token.clone(),
+            lines: stored,
+            deadline,
+            dispute_window,
+            status: Status::Funded,
+            funded: total,
+            paid: 0,
+            refunded: 0,
+            receipt_count: 0,
+            open_receipts: 0,
+        };
+        save_order(&env, order_id, &order);
+
+        token::Client::new(&env, &token).transfer(&buyer, env.current_contract_address(), &total);
+
+        OrderCreated {
+            order_id,
+            buyer,
+            supplier,
+            receiver,
+            arbiter,
+            token,
+            total,
+            deadline,
+        }
+        .publish(&env);
+        Ok(order_id)
+    }
+
+    /// The supplier agrees to the order. Receipts can be recorded from now on.
+    pub fn accept(env: Env, order_id: u64) -> Result<(), Error> {
+        let mut order = load_order(&env, order_id)?;
+        order.supplier.require_auth();
+        if order.status != Status::Funded {
+            return Err(Error::WrongStatus);
+        }
+        if env.ledger().timestamp() > order.deadline {
+            return Err(Error::DeadlinePassed);
+        }
+        order.status = Status::Accepted;
+        save_order(&env, order_id, &order);
+        OrderAccepted { order_id }.publish(&env);
+        Ok(())
+    }
+
+    /// The buyer takes everything back, as long as the supplier has not accepted yet.
+    pub fn cancel(env: Env, order_id: u64) -> Result<(), Error> {
+        let mut order = load_order(&env, order_id)?;
+        order.buyer.require_auth();
+        if order.status != Status::Funded {
+            return Err(Error::WrongStatus);
+        }
+        let amount = order.funded;
+        order.refunded = amount;
+        order.status = Status::Cancelled;
+        save_order(&env, order_id, &order);
+        pay(&env, &order.token, &order.buyer, amount);
+        OrderCancelled {
+            order_id,
+            refunded: amount,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
+    /// The receiver records that `qty` milli-units of `line` arrived. Returns the receipt's number
+    /// (0, 1, 2, ... within the order).
+    ///
+    /// `evidence` is an optional 32-byte fingerprint (for example the SHA-256 of a photo). The
+    /// contract only stores it; the file itself stays off-chain.
+    pub fn record_receipt(
+        env: Env,
+        order_id: u64,
+        line: u32,
+        qty: i128,
+        evidence: Option<BytesN<32>>,
+    ) -> Result<u32, Error> {
+        let mut order = load_order(&env, order_id)?;
+        order.receiver.require_auth();
+        if order.status != Status::Accepted {
+            return Err(Error::WrongStatus);
+        }
+        let now = env.ledger().timestamp();
+        if now > order.deadline {
+            return Err(Error::DeadlinePassed);
+        }
+        if !(1..=math::MAX_QTY).contains(&qty) {
+            return Err(Error::BadQuantity);
+        }
+        if line >= order.lines.len() {
+            return Err(Error::NoSuchLine);
+        }
+        if order.receipt_count >= MAX_RECEIPTS {
+            return Err(Error::TooManyReceipts);
+        }
+
+        let number = order.receipt_count;
+        order.receipt_count = number.checked_add(1).ok_or(Error::Overflow)?;
+        order.open_receipts = order.open_receipts.checked_add(1).ok_or(Error::Overflow)?;
+        save_receipt(
+            &env,
+            order_id,
+            number,
+            &Receipt {
+                line,
+                qty_counted: qty,
+                qty_final: 0,
+                evidence: evidence.clone(),
+                recorded_at: now,
+                state: ReceiptState::Pending,
+            },
+        );
+        save_order(&env, order_id, &order);
+        ReceiptRecorded {
+            order_id,
+            receipt: number,
+            line,
+            qty,
+            evidence,
+        }
+        .publish(&env);
+        Ok(number)
+    }
+
+    /// The supplier disagrees with a count. Only possible while the dispute window is open, that
+    /// is strictly before `recorded_at + dispute_window`. The arbiter then decides.
+    pub fn dispute(env: Env, order_id: u64, receipt: u32) -> Result<(), Error> {
+        let order = load_order(&env, order_id)?;
+        order.supplier.require_auth();
+        if order.status != Status::Accepted {
+            return Err(Error::WrongStatus);
+        }
+        let mut r = load_receipt(&env, order_id, receipt)?;
+        if r.state != ReceiptState::Pending {
+            return Err(Error::WrongReceiptState);
+        }
+        if env.ledger().timestamp() >= window_end(&order, &r)? {
+            return Err(Error::DisputeWindowClosed);
+        }
+        r.state = ReceiptState::Disputed;
+        save_receipt(&env, order_id, receipt, &r);
+        ReceiptDisputed { order_id, receipt }.publish(&env);
+        Ok(())
+    }
+
+    /// Anyone can make an undisputed receipt final once the supplier's window has ended
+    /// (`now >= recorded_at + dispute_window`). The supplier is paid for it straight away.
+    /// Nobody has to sign: the chain has no timers, so a person (or a bot) must trigger it.
+    pub fn settle_receipt(env: Env, order_id: u64, receipt: u32) -> Result<(), Error> {
+        let mut order = load_order(&env, order_id)?;
+        if order.status != Status::Accepted {
+            return Err(Error::WrongStatus);
+        }
+        let mut r = load_receipt(&env, order_id, receipt)?;
+        if r.state != ReceiptState::Pending {
+            return Err(Error::WrongReceiptState);
+        }
+        if env.ledger().timestamp() < window_end(&order, &r)? {
+            return Err(Error::DisputeWindowOpen);
+        }
+        let qty_final = r.qty_counted;
+        finalize(&env, order_id, &mut order, receipt, &mut r, qty_final)?;
+        ReceiptSettled {
+            order_id,
+            receipt,
+            qty_final,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
+    /// The arbiter decides a disputed receipt by setting the quantity that counts (zero is
+    /// allowed). The ruling is final. The arbiter sets a quantity, never an amount of money.
+    pub fn rule(env: Env, order_id: u64, receipt: u32, qty_final: i128) -> Result<(), Error> {
+        let mut order = load_order(&env, order_id)?;
+        order.arbiter.require_auth();
+        if order.status != Status::Accepted {
+            return Err(Error::WrongStatus);
+        }
+        let mut r = load_receipt(&env, order_id, receipt)?;
+        if r.state != ReceiptState::Disputed {
+            return Err(Error::WrongReceiptState);
+        }
+        if !(0..=math::MAX_QTY).contains(&qty_final) {
+            return Err(Error::BadQuantity);
+        }
+        let qty_counted = r.qty_counted;
+        finalize(&env, order_id, &mut order, receipt, &mut r, qty_final)?;
+        ReceiptRuled {
+            order_id,
+            receipt,
+            qty_counted,
+            qty_final,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
+    /// After the deadline the buyer takes back whatever is still locked. Refused while any
+    /// receipt is waiting for its window to end or for the arbiter, so nothing can be reclaimed
+    /// from under a pending payment.
+    pub fn reclaim(env: Env, order_id: u64) -> Result<(), Error> {
+        let mut order = load_order(&env, order_id)?;
+        order.buyer.require_auth();
+        if order.status != Status::Accepted {
+            return Err(Error::WrongStatus);
+        }
+        if env.ledger().timestamp() <= order.deadline {
+            return Err(Error::DeadlineNotReached);
+        }
+        if order.open_receipts != 0 {
+            return Err(Error::ReceiptsOpen);
+        }
+        let held = held(&order)?;
+        order.refunded = order.refunded.checked_add(held).ok_or(Error::Overflow)?;
+        order.status = Status::Closed;
+        save_order(&env, order_id, &order);
+        if held > 0 {
+            pay(&env, &order.token, &order.buyer, held);
+            Refunded {
+                order_id,
+                amount: held,
+            }
+            .publish(&env);
+        }
+        OrderClosed {
+            order_id,
+            paid: order.paid,
+            refunded: order.refunded,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
+    /// The order as stored, with its running totals.
+    pub fn get_order(env: Env, order_id: u64) -> Result<Order, Error> {
+        load_order(&env, order_id)
+    }
+
+    /// One receipt of an order.
+    pub fn get_receipt(env: Env, order_id: u64, receipt: u32) -> Result<Receipt, Error> {
+        load_receipt(&env, order_id, receipt)
+    }
+
+    /// How many orders have been created so far.
+    pub fn order_count(env: Env) -> u64 {
+        let next: u64 = env.storage().instance().get(&DataKey::NextId).unwrap_or(1);
+        next - 1
+    }
 }
 
-#[cfg(test)]
-mod test {
-    use super::*;
-    use soroban_sdk::Env;
+/// Make a receipt final with `qty_final`, pay what is newly owed on its line, and close the order
+/// if nothing is left to do. The caller publishes the receipt's own event.
+fn finalize(
+    env: &Env,
+    order_id: u64,
+    order: &mut Order,
+    number: u32,
+    receipt: &mut Receipt,
+    qty_final: i128,
+) -> Result<(), Error> {
+    receipt.qty_final = qty_final;
+    receipt.state = ReceiptState::Settled;
+    order.open_receipts = order
+        .open_receipts
+        .checked_sub(1)
+        .ok_or(Error::Inconsistent)?;
 
-    #[test]
-    fn reports_its_version() {
-        let env = Env::default();
-        let id = env.register(Landed, ());
-        let client = LandedClient::new(&env, &id);
-        assert_eq!(client.version(), 1);
+    let mut line = order.lines.get(receipt.line).ok_or(Error::Inconsistent)?;
+    line.qty_settled = line
+        .qty_settled
+        .checked_add(qty_final)
+        .ok_or(Error::Overflow)?;
+
+    // Cumulative on the line: what is owed for everything counted so far, less what was paid.
+    let payable = math::payable(line.qty_settled, line.qty_ordered, line.unit_price)
+        .ok_or(Error::Overflow)?;
+    let owed = math::owed_now(payable, line.paid).ok_or(Error::Inconsistent)?;
+    line.paid = line.paid.checked_add(owed).ok_or(Error::Overflow)?;
+    order.lines.set(receipt.line, line);
+    order.paid = order.paid.checked_add(owed).ok_or(Error::Overflow)?;
+
+    // Never let the books drift: what is paid plus returned can never exceed what was locked.
+    let accounted = order
+        .paid
+        .checked_add(order.refunded)
+        .ok_or(Error::Overflow)?;
+    if accounted > order.funded {
+        return Err(Error::Inconsistent);
     }
+
+    let closes = order.open_receipts == 0 && order.paid == order.funded;
+    if closes {
+        order.status = Status::Closed;
+    }
+    save_receipt(env, order_id, number, receipt);
+    save_order(env, order_id, order);
+
+    if owed > 0 {
+        pay(env, &order.token, &order.supplier, owed);
+        Released {
+            order_id,
+            amount: owed,
+            paid_total: order.paid,
+        }
+        .publish(env);
+    }
+    if closes {
+        OrderClosed {
+            order_id,
+            paid: order.paid,
+            refunded: order.refunded,
+        }
+        .publish(env);
+    }
+    Ok(())
+}
+
+/// What is still locked for this order: funded, less paid, less returned.
+fn held(order: &Order) -> Result<i128, Error> {
+    let gone = order
+        .paid
+        .checked_add(order.refunded)
+        .ok_or(Error::Overflow)?;
+    let held = order.funded.checked_sub(gone).ok_or(Error::Inconsistent)?;
+    if held < 0 {
+        return Err(Error::Inconsistent);
+    }
+    Ok(held)
+}
+
+/// The first moment the supplier can no longer dispute a receipt.
+fn window_end(order: &Order, receipt: &Receipt) -> Result<u64, Error> {
+    receipt
+        .recorded_at
+        .checked_add(order.dispute_window)
+        .ok_or(Error::Overflow)
+}
+
+/// Send tokens out of the contract. A zero amount is skipped.
+fn pay(env: &Env, token: &Address, to: &Address, amount: i128) {
+    if amount > 0 {
+        token::Client::new(env, token).transfer(&env.current_contract_address(), to, &amount);
+    }
+}
+
+fn load_order(env: &Env, order_id: u64) -> Result<Order, Error> {
+    let key = DataKey::Order(order_id);
+    let order = env
+        .storage()
+        .persistent()
+        .get(&key)
+        .ok_or(Error::NoSuchOrder)?;
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    Ok(order)
+}
+
+fn save_order(env: &Env, order_id: u64, order: &Order) {
+    let key = DataKey::Order(order_id);
+    env.storage().persistent().set(&key, order);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+}
+
+fn load_receipt(env: &Env, order_id: u64, number: u32) -> Result<Receipt, Error> {
+    let key = DataKey::Receipt(order_id, number);
+    let receipt = env
+        .storage()
+        .persistent()
+        .get(&key)
+        .ok_or(Error::NoSuchReceipt)?;
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    Ok(receipt)
+}
+
+fn save_receipt(env: &Env, order_id: u64, number: u32, receipt: &Receipt) {
+    let key = DataKey::Receipt(order_id, number);
+    env.storage().persistent().set(&key, receipt);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
 }

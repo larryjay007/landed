@@ -1,0 +1,94 @@
+//! Events the contract publishes, so anyone can follow an order without reading its storage.
+
+use soroban_sdk::{contractevent, Address, BytesN};
+
+#[contractevent]
+pub struct OrderCreated {
+    #[topic]
+    pub order_id: u64,
+    pub buyer: Address,
+    pub supplier: Address,
+    pub receiver: Address,
+    pub arbiter: Address,
+    pub token: Address,
+    pub total: i128,
+    pub deadline: u64,
+}
+
+#[contractevent]
+pub struct OrderAccepted {
+    #[topic]
+    pub order_id: u64,
+}
+
+#[contractevent]
+pub struct OrderCancelled {
+    #[topic]
+    pub order_id: u64,
+    pub refunded: i128,
+}
+
+#[contractevent]
+pub struct ReceiptRecorded {
+    #[topic]
+    pub order_id: u64,
+    #[topic]
+    pub receipt: u32,
+    pub line: u32,
+    pub qty: i128,
+    pub evidence: Option<BytesN<32>>,
+}
+
+#[contractevent]
+pub struct ReceiptDisputed {
+    #[topic]
+    pub order_id: u64,
+    #[topic]
+    pub receipt: u32,
+}
+
+/// A receipt became final without a dispute, because the supplier's window ended.
+#[contractevent]
+pub struct ReceiptSettled {
+    #[topic]
+    pub order_id: u64,
+    #[topic]
+    pub receipt: u32,
+    pub qty_final: i128,
+}
+
+/// The arbiter decided a disputed receipt.
+#[contractevent]
+pub struct ReceiptRuled {
+    #[topic]
+    pub order_id: u64,
+    #[topic]
+    pub receipt: u32,
+    pub qty_counted: i128,
+    pub qty_final: i128,
+}
+
+/// Money paid to the supplier.
+#[contractevent]
+pub struct Released {
+    #[topic]
+    pub order_id: u64,
+    pub amount: i128,
+    pub paid_total: i128,
+}
+
+/// Money returned to the buyer.
+#[contractevent]
+pub struct Refunded {
+    #[topic]
+    pub order_id: u64,
+    pub amount: i128,
+}
+
+#[contractevent]
+pub struct OrderClosed {
+    #[topic]
+    pub order_id: u64,
+    pub paid: i128,
+    pub refunded: i128,
+}

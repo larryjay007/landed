@@ -1,0 +1,103 @@
+use soroban_sdk::{contracttype, Address, BytesN, String, Vec};
+
+/// Most lines an order can have.
+pub const MAX_LINES: u32 = 20;
+/// Longest line label, in bytes.
+pub const MAX_LABEL_BYTES: u32 = 64;
+/// Most receipts one order can hold. Keeps every call within the network's read limits.
+pub const MAX_RECEIPTS: u32 = 40;
+/// Shortest and longest time the supplier has to dispute a receipt, in seconds.
+pub const MIN_DISPUTE_WINDOW: u64 = 1;
+pub const MAX_DISPUTE_WINDOW: u64 = 30 * 24 * 60 * 60;
+/// Furthest into the future a deadline can be, in seconds.
+pub const MAX_DEADLINE_AHEAD: u64 = 365 * 24 * 60 * 60;
+
+/// One line as the buyer writes it when creating an order.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LineSpec {
+    /// What is being bought, for people to read ("Y12 rebar, 12 m lengths").
+    pub label: String,
+    /// Ordered quantity in milli-units (thousandths of a unit): 100 bags is `100_000`.
+    pub qty_ordered: i128,
+    /// Price per WHOLE unit, in the token's smallest units.
+    pub unit_price: i128,
+}
+
+/// One line of a stored order, with its running figures.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Line {
+    pub label: String,
+    pub qty_ordered: i128,
+    pub unit_price: i128,
+    /// Milli-units counted and final so far (receipts that are no longer open).
+    pub qty_settled: i128,
+    /// Token units already paid to the supplier for this line.
+    pub paid: i128,
+}
+
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Status {
+    /// Money is locked; waiting for the supplier to accept.
+    Funded,
+    /// The supplier accepted; receipts can be recorded.
+    Accepted,
+    /// Everything is paid or returned.
+    Closed,
+    /// The buyer cancelled before the supplier accepted and got everything back.
+    Cancelled,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Order {
+    pub buyer: Address,
+    pub supplier: Address,
+    /// Counts what arrives.
+    pub receiver: Address,
+    /// Decides disputed counts.
+    pub arbiter: Address,
+    pub token: Address,
+    pub lines: Vec<Line>,
+    /// Last moment (seconds) a receipt can be recorded; the buyer can reclaim the rest after it.
+    pub deadline: u64,
+    /// Seconds the supplier has to dispute a receipt.
+    pub dispute_window: u64,
+    pub status: Status,
+    /// Total locked when the order was created.
+    pub funded: i128,
+    /// Total paid to the supplier so far.
+    pub paid: i128,
+    /// Total returned to the buyer so far.
+    pub refunded: i128,
+    pub receipt_count: u32,
+    /// Receipts still waiting for the dispute window to pass or for a ruling.
+    pub open_receipts: u32,
+}
+
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ReceiptState {
+    /// Recorded; the supplier can still dispute it until the window ends.
+    Pending,
+    /// The supplier disputed it; waiting for the arbiter.
+    Disputed,
+    /// Final. The quantity counts towards payment.
+    Settled,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Receipt {
+    pub line: u32,
+    /// What the receiver counted, in milli-units.
+    pub qty_counted: i128,
+    /// What finally counts: the counted quantity, or the arbiter's ruling. Zero until settled.
+    pub qty_final: i128,
+    /// Optional fingerprint (for example a photo's SHA-256). The file itself stays off-chain.
+    pub evidence: Option<BytesN<32>>,
+    pub recorded_at: u64,
+    pub state: ReceiptState,
+}
