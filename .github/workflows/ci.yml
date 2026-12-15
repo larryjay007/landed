@@ -1,0 +1,58 @@
+name: CI
+
+# Checks the contract on every push to main and on every pull request. Third-party actions are
+# pinned to a full commit SHA, so a changed tag cannot change what runs here.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # soroban-sdk 30 refuses to build with an older stellar-cli, so the CLI version is pinned here
+  # and its download is checked against the release's published SHA-256 before it is used.
+  STELLAR_CLI_VERSION: "30.0.1"
+  STELLAR_CLI_SHA256: "48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f"
+
+jobs:
+  contract:
+    name: Contract (Rust)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Add the wasm target Soroban builds for
+        run: rustup target add wasm32v1-none
+      - name: Install stellar-cli
+        run: |
+          set -euo pipefail
+          url="https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          mkdir -p "$RUNNER_TEMP/stellar-cli"
+          curl -fsSL -o "$RUNNER_TEMP/stellar-cli.tar.gz" "$url"
+          echo "${STELLAR_CLI_SHA256}  $RUNNER_TEMP/stellar-cli.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/stellar-cli.tar.gz" -C "$RUNNER_TEMP/stellar-cli"
+          echo "$RUNNER_TEMP/stellar-cli" >> "$GITHUB_PATH"
+      - name: Show tool versions
+        run: |
+          rustc --version
+          cargo --version
+          stellar --version
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Test
+        run: cargo test --workspace --locked
+      - name: Build the wasm
+        run: stellar contract build
