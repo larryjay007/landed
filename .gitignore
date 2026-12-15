@@ -18,3 +18,6 @@ node_modules/
 
 # proptest writes failing inputs here; they are not kept in git
 proptest-regressions/
+
+# the SDK's per-test snapshot files
+test_snapshots/
