@@ -1,5 +1,5 @@
 /**
- * Runs Landed's six demo scenarios as real transactions on Stellar testnet, checks every figure
+ * Runs Landed's ten demo scenarios as real transactions on Stellar testnet, checks every figure
  * against the chain, and writes the transaction hashes to deployments/scenarios.json.
  *
  * The same order each time, 100 solar panels at 100 TUSDC (SYNTHETIC), with a different story:
@@ -9,9 +9,13 @@
  *   D  90 counted, disputed, arbiter says 95   supplier  9,500   buyer gets back   500
  *   E  105 arrive                              supplier 10,000   buyer gets back     0
  *   F  90 counted, disputed, arbiter silent    supplier  9,000   buyer gets back 1,000
+ *   G  100 typed, buyer disputes, 80 came      supplier  8,000   buyer gets back 2,000
+ *   H  100 arrive, nothing recorded, claimed   supplier 10,000   buyer gets back     0
+ *   I  nothing arrives, supplier claims 100    supplier      0   buyer gets back 10,000
+ *   J  92 arrive, supplier cannot be paid yet  supplier  9,200   buyer gets back   800
  *
  * Every account is made fresh, in memory, and funded by friendbot. Nothing secret is saved.
- * Takes about ten minutes, most of it waiting for real dispute windows and deadlines to pass.
+ * Takes about twenty minutes, most of it waiting for real dispute windows and deadlines to pass.
  *
  * Usage:  npm install && npm run scenarios
  */
@@ -47,6 +51,8 @@ const PRICE = 100n * ONE
 const panels = (n: number) => BigInt(n) * 1000n
 const DISPUTE_WINDOW = 60n
 const RULING_WINDOW = 60n
+/** The arbiter in H really has to answer, so give them room for slow ledgers. */
+const RULING_WINDOW_H = 240n
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
 const log = (text: string) => console.log(`${new Date().toISOString().slice(11, 19)}  ${text}`)
@@ -81,9 +87,10 @@ async function fund(key: Keypair) {
   }
 }
 
-async function trust(key: Keypair) {
+/** Open the account's trustline for TUSDC, or with limit '0' close it, so it cannot be paid. */
+async function trust(key: Keypair, limit?: string) {
   const tx = new TransactionBuilder(await server.getAccount(key.publicKey()), { fee: BASE_FEE, networkPassphrase })
-    .addOperation(Operation.changeTrust({ asset }))
+    .addOperation(Operation.changeTrust({ asset, limit }))
     .setTimeout(60)
     .build()
   tx.sign(key)
@@ -91,6 +98,7 @@ async function trust(key: Keypair) {
   if (sent.status === 'ERROR') throw new Error(`trustline refused: ${JSON.stringify(sent.errorResult)}`)
   const done = await server.pollTransaction(sent.hash, { attempts: 30 })
   if (done.status !== 'SUCCESS') throw new Error(`trustline transaction ${sent.hash} ended as ${done.status}`)
+  return sent.hash
 }
 
 /** TUSDC balance of an account or contract, in smallest units, read by simulation. */
@@ -143,12 +151,12 @@ async function main() {
   const buyer = Keypair.random()
   const receiver = Keypair.random()
   const arbiter = Keypair.random()
-  const names = ['A', 'B', 'C', 'D', 'E', 'F'] as const
+  const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'] as const
   type Name = (typeof names)[number]
   const suppliers = Object.fromEntries(names.map((n) => [n, Keypair.random()])) as Record<Name, Keypair>
   const everyone = [buyer, receiver, arbiter, ...Object.values(suppliers)]
   await Promise.all(everyone.map(fund))
-  await Promise.all([buyer, ...Object.values(suppliers)].map(trust))
+  await Promise.all([buyer, ...Object.values(suppliers)].map((key) => trust(key)))
 
   log('claiming test dollars for the buyer')
   const faucet = new Faucet(options(buyer, deployment.faucet.contractId))
@@ -164,15 +172,19 @@ async function main() {
     D: 'The supplier disputes the count and the arbiter decides',
     E: 'More arrives than was ordered',
     F: 'The supplier disputes the count and the arbiter never answers',
+    G: 'The store keeper counts too many and the buyer disputes',
+    H: 'The goods arrive, nobody records them, and the supplier claims the delivery',
+    I: 'The supplier claims goods that never came',
+    J: 'The supplier cannot receive money on the day',
   }
   const steps = Object.fromEntries(names.map((n) => [n, [] as Step[]])) as Record<Name, Step[]>
   const ids = {} as Record<Name, bigint>
   const paidTo = async (n: Name, whole: bigint) =>
     check(`${n}: supplier's balance`, await balance(suppliers[n].publicKey()), whole * ONE)
 
-  const reclaimable: Name[] = ['B', 'D', 'F']
+  const reclaimable: Name[] = ['B', 'D', 'F', 'G', 'I', 'J']
   const start = await chainTime()
-  const reclaimDeadline = start + 540n
+  const reclaimDeadline = start + 900n
 
   for (const n of names) {
     log(`${n}: ${titles[n]}`)
@@ -189,7 +201,7 @@ async function main() {
           deadline,
           accept_by: deadline,
           dispute_window: DISPUTE_WINDOW,
-          ruling_window: RULING_WINDOW,
+          ruling_window: n === 'H' ? RULING_WINDOW_H : RULING_WINDOW,
           advance_bps: n === 'B' ? 3000 : 0,
         },
       }))
@@ -201,24 +213,50 @@ async function main() {
   const count = (n: Name, qty: number) =>
     send(steps[n], `receiver counts ${qty} panels`, 'receiver',
       landed(receiver).record_receipt({ order_id: ids[n], line: 0, qty: panels(qty), evidence: undefined }))
+  const dispute = (n: Name, who: 'buyer' | 'supplier') => {
+    const key = who === 'buyer' ? buyer : suppliers[n]
+    return send(steps[n], `${who} disputes the count`, who,
+      landed(key).dispute({ order_id: ids[n], receipt: 0, by: key.publicKey() }))
+  }
+  const claimDelivery = (n: Name) =>
+    send(steps[n], 'supplier claims that 100 panels were delivered', 'supplier',
+      landed(suppliers[n]).claim_delivery({ order_id: ids[n], line: 0, qty: panels(100), evidence: undefined }))
   const settle = (n: Name, receipt: number, what: string) =>
     send(steps[n], what, 'anyone', landed(receiver).settle_receipt({ order_id: ids[n], receipt }))
 
   log('counting deliveries')
   await count('D', 90)
-  await send(steps.D, 'supplier disputes the count', 'supplier', landed(suppliers.D).dispute({ order_id: ids.D, receipt: 0 }))
+  await dispute('D', 'supplier')
   await send(steps.D, 'arbiter rules that 95 arrived; supplier is paid 9,500', 'arbiter',
     landed(arbiter).rule({ order_id: ids.D, receipt: 0, qty_final: panels(95) }))
   await paidTo('D', 9500n)
 
   await count('F', 90)
-  await send(steps.F, 'supplier disputes the count', 'supplier', landed(suppliers.F).dispute({ order_id: ids.F, receipt: 0 }))
+  await dispute('F', 'supplier')
+
+  await count('G', 100)
+  await dispute('G', 'buyer')
+  await send(steps.G, 'arbiter rules that 80 arrived; supplier is paid 8,000', 'arbiter',
+    landed(arbiter).rule({ order_id: ids.G, receipt: 0, qty_final: panels(80) }))
+  await paidTo('G', 8000n)
+
   await count('A', 100)
   await count('B', 92)
   await count('C', 60)
   await count('E', 105)
+  await count('J', 92)
+  steps.J.push({ what: 'supplier closes their TUSDC trustline, so they cannot be paid', by: 'supplier', tx: await trust(suppliers.J, '0') })
+  await claimDelivery('I')
+  await claimDelivery('H')
+  await paidTo('H', 0n)
 
-  await waitFor((await chainTime()) + DISPUTE_WINDOW, 'the dispute windows and the arbiter\'s time to end')
+  await waitFor((await chainTime()) + DISPUTE_WINDOW, 'the dispute windows and the receiver\'s time to answer to end')
+  await send(steps.H, 'the receiver never answered; arbiter confirms 100 arrived; supplier is paid 10,000', 'arbiter',
+    landed(arbiter).rule({ order_id: ids.H, receipt: 0, qty_final: panels(100) }))
+  await paidTo('H', 10000n)
+  await settle('J', 0, 'no dispute in time: 9,200 is the supplier\'s, and waits for them because they cannot be paid')
+  const waiting = (await landed(buyer).get_order({ order_id: ids.J })).result.unwrap()
+  check('J: money waiting for the supplier', waiting.unpaid, 9200n * ONE)
   await settle('A', 0, 'no dispute in time: supplier is paid 10,000')
   await paidTo('A', 10000n)
   await settle('B', 0, 'no dispute in time: supplier is paid 6,200 more, 9,200 in total')
@@ -235,15 +273,22 @@ async function main() {
   await settle('C', 1, 'no dispute in time: supplier is paid the last 4,000')
   await paidTo('C', 10000n)
 
-  await waitFor(reclaimDeadline, 'the deadline of orders B, D and F')
-  const refunds: Record<Name, bigint> = { A: 0n, B: 800n, C: 0n, D: 500n, E: 0n, F: 1000n }
+  // The buyer waits one dispute window past the deadline: that is the supplier's time to claim.
+  await waitFor(reclaimDeadline + DISPUTE_WINDOW, 'the deadline, and the supplier\'s last chance to claim, to pass')
+  await settle('I', 0, 'neither the receiver nor the arbiter confirmed the claim: nothing is paid for it')
+  await paidTo('I', 0n)
+  const refunds: Record<Name, bigint> = { A: 0n, B: 800n, C: 0n, D: 500n, E: 0n, F: 1000n, G: 2000n, H: 0n, I: 10000n, J: 800n }
   for (const n of reclaimable) {
     await send(steps[n], `deadline passed: buyer takes back ${refunds[n].toLocaleString('en-US')} for what did not arrive`, 'buyer',
       landed(buyer).reclaim({ order_id: ids[n] }))
   }
 
+  steps.J.push({ what: 'later, the supplier opens their trustline again', by: 'supplier', tx: await trust(suppliers.J) })
+  await send(steps.J, 'the 9,200 that was waiting is sent to the supplier', 'anyone', landed(receiver).withdraw({ order_id: ids.J }))
+  await paidTo('J', 9200n)
+
   log('checking the final state of every order')
-  const paid: Record<Name, bigint> = { A: 10000n, B: 9200n, C: 10000n, D: 9500n, E: 10000n, F: 9000n }
+  const paid: Record<Name, bigint> = { A: 10000n, B: 9200n, C: 10000n, D: 9500n, E: 10000n, F: 9000n, G: 8000n, H: 10000n, I: 0n, J: 9200n }
   const scenarios = []
   for (const n of names) {
     const order = (await landed(buyer).get_order({ order_id: ids[n] })).result.unwrap()
@@ -251,6 +296,7 @@ async function main() {
     check(`${n}: paid`, order.paid, paid[n] * ONE)
     check(`${n}: returned`, order.refunded, refunds[n] * ONE)
     check(`${n}: paid + returned`, order.paid + order.refunded, order.funded)
+    check(`${n}: nothing still waiting`, order.unpaid, 0n)
     await paidTo(n, paid[n])
     scenarios.push({
       id: n,
@@ -280,7 +326,7 @@ async function main() {
     arbiter: arbiter.publicKey(),
     scenarios,
   }, null, 2) + '\n')
-  log('all six scenarios ran and every figure matched. Wrote deployments/scenarios.json')
+  log('all ten scenarios ran and every figure matched. Wrote deployments/scenarios.json')
 }
 
 main().catch((error) => {
