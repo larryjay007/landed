@@ -62,14 +62,14 @@ MUTATIONS = [
     (
         "lib.rs",
         "recording a receipt does not need the receiver's signature",
-        "        order.receiver.require_auth();\n",
-        "",
+        "evidence: Option<BytesN<32>>,\n    ) -> Result<u32, Error> {\n        let mut order = load_order(&env, order_id)?;\n        order.receiver.require_auth();\n",
+        "evidence: Option<BytesN<32>>,\n    ) -> Result<u32, Error> {\n        let mut order = load_order(&env, order_id)?;\n",
     ),
     (
         "lib.rs",
-        "dispute does not need the supplier's signature",
-        "order.supplier.require_auth();\n        if order.status != Status::Accepted {",
-        "if order.status != Status::Accepted {",
+        "a dispute does not need the signature of whoever raises it",
+        "        by.require_auth();\n",
+        "",
     ),
     (
         "lib.rs",
@@ -86,20 +86,20 @@ MUTATIONS = [
     (
         "lib.rs",
         "the dispute window closes one second late",
-        "now >= window_end(&order, &r)?",
-        "now > window_end(&order, &r)?",
+        "if now >= window_end(&order, &r)? {\n            return Err(Error::DisputeWindowClosed);",
+        "if now > window_end(&order, &r)? {\n            return Err(Error::DisputeWindowClosed);",
     ),
     (
         "lib.rs",
         "settling is allowed while the window is still open",
-        "now < window_end(&order, &r)?",
-        "now <= window_end(&order, &r)?",
+        "if now < window_end(&order, &r)? {\n                    return Err(Error::DisputeWindowOpen);",
+        "if now <= window_end(&order, &r)? {\n                    return Err(Error::DisputeWindowOpen);",
     ),
     (
         "lib.rs",
-        "reclaim is allowed on the deadline itself",
+        "reclaim is allowed while the supplier can still claim a delivery",
+        "if env.ledger().timestamp() <= claims_until(&order)? {",
         "if env.ledger().timestamp() <= order.deadline {",
-        "if env.ledger().timestamp() < order.deadline {",
     ),
     (
         "lib.rs",
@@ -140,14 +140,14 @@ MUTATIONS = [
     (
         "lib.rs",
         "a ruling is accepted on a receipt that is not disputed",
-        "if r.state != ReceiptState::Disputed {",
-        "if false {",
+        "_ => return Err(Error::WrongReceiptState),",
+        "_ => {}",
     ),
     (
         "lib.rs",
         "the 40-receipt limit is off by one",
-        "if order.receipt_count >= MAX_RECEIPTS {",
-        "if order.receipt_count > MAX_RECEIPTS {",
+        "if recorded >= MAX_RECEIPTS {",
+        "if recorded > MAX_RECEIPTS {",
     ),
     (
         "lib.rs",
@@ -158,8 +158,8 @@ MUTATIONS = [
     (
         "lib.rs",
         "receipts are accepted before the supplier accepts the order",
-        "order.receiver.require_auth();\n        if order.status != Status::Accepted {",
-        "order.receiver.require_auth();\n        if false {",
+        "evidence: Option<BytesN<32>>,\n    ) -> Result<u32, Error> {\n        let mut order = load_order(&env, order_id)?;\n        order.receiver.require_auth();\n        if order.status != Status::Accepted {",
+        "evidence: Option<BytesN<32>>,\n    ) -> Result<u32, Error> {\n        let mut order = load_order(&env, order_id)?;\n        order.receiver.require_auth();\n        if false {",
     ),
     (
         "lib.rs",
@@ -226,8 +226,8 @@ MUTATIONS = [
     (
         "lib.rs",
         "a dispute can be settled before the arbiter's time is up",
-        "if now < ruling_end(&order, &r)? {",
-        "if false {",
+        "ReceiptState::Disputed => {\n                if now < ruling_end(&order, &r)? {",
+        "ReceiptState::Disputed => {\n                if false {",
     ),
     (
         "lib.rs",
@@ -240,6 +240,117 @@ MUTATIONS = [
         "any ruling window is accepted",
         "if !(MIN_RULING_WINDOW..=MAX_RULING_WINDOW).contains(&ruling_window) {",
         "if false {",
+    ),
+    # --- who may dispute ---
+    (
+        "lib.rs",
+        "anyone may dispute a count",
+        "if by != order.supplier && by != order.buyer {",
+        "if false {",
+    ),
+    (
+        "lib.rs",
+        "the buyer cannot dispute a count",
+        "if by != order.supplier && by != order.buyer {",
+        "if by != order.supplier {",
+    ),
+    # --- a delivery the receiver did not record ---
+    (
+        "lib.rs",
+        "a claim does not need the supplier's signature",
+        "order.supplier.require_auth();\n        if order.status != Status::Accepted {",
+        "if order.status != Status::Accepted {",
+    ),
+    (
+        "lib.rs",
+        "an answer does not need the receiver's signature",
+        "        order.receiver.require_auth();\n        if order.status != Status::Accepted {\n            return Err(Error::WrongStatus);\n        }\n        let mut r = ",
+        "        if order.status != Status::Accepted {\n            return Err(Error::WrongStatus);\n        }\n        let mut r = ",
+    ),
+    (
+        "lib.rs",
+        "the receiver can answer after their time is up",
+        "if now >= window_end(&order, &r)? {\n            return Err(Error::ResponseWindowClosed);",
+        "if false {\n            return Err(Error::ResponseWindowClosed);",
+    ),
+    (
+        "lib.rs",
+        "the arbiter can rule while the receiver can still answer",
+        "if env.ledger().timestamp() < window_end(&order, &r)? {\n                    return Err(Error::ResponseWindowOpen);",
+        "if false {\n                    return Err(Error::ResponseWindowOpen);",
+    ),
+    (
+        "lib.rs",
+        "the arbiter's time on a claim starts when the claim is made",
+        "        window_end(order, receipt)?\n    } else {",
+        "        receipt.recorded_at\n    } else {",
+    ),
+    (
+        "lib.rs",
+        "an unanswered claim can be settled before the arbiter's time is up",
+        "return Err(Error::ResponseWindowOpen);\n                }\n                if now < ruling_end(&order, &r)? {",
+        "return Err(Error::ResponseWindowOpen);\n                }\n                if false {",
+    ),
+    (
+        "lib.rs",
+        "a count can be recorded on a line with an open claim",
+        "if on_line.claim_open {\n            // The claim",
+        "if false {\n            // The claim",
+    ),
+    (
+        "lib.rs",
+        "a line takes two claims at once",
+        "if on_line.claim_open {\n            return Err(Error::ClaimOpen);",
+        "if false {\n            return Err(Error::ClaimOpen);",
+    ),
+    (
+        "lib.rs",
+        "answering a claim does not free the line",
+        "        on_line.claim_open = false;\n",
+        "",
+    ),
+    (
+        "lib.rs",
+        "settling any count frees a claimed line",
+        "if was_claim {",
+        "if true {",
+    ),
+    (
+        "lib.rs",
+        "claims are unlimited",
+        "if order.claim_count >= MAX_CLAIMS {",
+        "if false {",
+    ),
+    (
+        "lib.rs",
+        "claims use up the receiver's room",
+        ".checked_sub(order.claim_count)",
+        ".checked_sub(0)",
+    ),
+    (
+        "lib.rs",
+        "a claim is refused on its last second",
+        "if now > claims_until(&order)? {",
+        "if now >= claims_until(&order)? {",
+    ),
+    (
+        "lib.rs",
+        "claims never close",
+        "if now > claims_until(&order)? {",
+        "if false {",
+    ),
+    # --- a supplier who cannot be paid right now ---
+    (
+        "lib.rs",
+        "a payment that cannot be sent is forgotten",
+        "        order.unpaid = order.unpaid.checked_add(owed).ok_or(Error::Overflow)?;\n",
+        "",
+    ),
+    (
+        "lib.rs",
+        "waiting money can be withdrawn twice",
+        "        order.unpaid = 0;\n",
+        "",
     ),
     (
         "lib.rs",
