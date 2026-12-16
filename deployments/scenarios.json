@@ -1,0 +1,234 @@
+{
+  "network": "testnet",
+  "note": "SYNTHETIC orders in a test token. Every figure below was checked against the chain by scripts/scenarios/run.ts.",
+  "ranAt": "2026-12-16T14:29:33.103Z",
+  "explorer": "https://stellar.expert/explorer/testnet/tx/",
+  "landed": "CAJKXHSCHBUQ26C4YBACESZPMHN7EKG6AGTJO277YNEMZZA77KFSHHDX",
+  "token": "CC24YX37OG2BWORVYPSOJTSSQ6Z3LHNB3F2B5URROSLTM6SAY42CHZEP",
+  "buyer": "GATCXEPRFZESLRZODHCFFYZZGHV6Y2FEDG7VJLLJJB53WF3FHLMWLCWU",
+  "receiver": "GDLYQ7MGABO3ZCG35SR47OLHBLECT7SO2D3YAWE3NA7CH7QTSCYXOI5G",
+  "arbiter": "GB5B7H3CF7VRAJVGOHSB6KVCD43ZI3AOCOWCTQ5RIAXIBIYGW2QNP4VN",
+  "scenarios": [
+    {
+      "id": "A",
+      "title": "Everything arrives",
+      "orderId": 1,
+      "locked": "10000",
+      "supplierReceived": "10000",
+      "buyerGotBack": "0",
+      "supplier": "GB5CJZVC7URCO6SUYH7XFMU7FC6C3WSLZ6YUFFV56CW2JTNWDHOJD5O5",
+      "steps": [
+        {
+          "what": "buyer locks 10,000 TUSDC for 100 solar panels",
+          "by": "buyer",
+          "tx": "208726a3cc66cbea3b44f621166e3142428337780fe300336396654d1795e434"
+        },
+        {
+          "what": "supplier accepts",
+          "by": "supplier",
+          "tx": "2075a4929f1f49613c3735578f1b2e49edaa7fbd9c412d8626381d3292b785c5"
+        },
+        {
+          "what": "receiver counts 100 panels",
+          "by": "receiver",
+          "tx": "462496a7185b4b1b3ddd79e54ff37ee9468b194ff10c176a491aa7be28e990d2"
+        },
+        {
+          "what": "no dispute in time: supplier is paid 10,000",
+          "by": "anyone",
+          "tx": "121edc97e7802a8d1558988d983e4cf8fc9a9171252fa213ef7e28f115b337a2"
+        }
+      ]
+    },
+    {
+      "id": "B",
+      "title": "30% advance, then 92 of 100 arrive",
+      "orderId": 2,
+      "locked": "10000",
+      "supplierReceived": "9200",
+      "buyerGotBack": "800",
+      "supplier": "GANSM2GMVVVC3MGFRUKQHN6R54BBPIZUSPAZO3IQUHVOWFPWHNEDNU4X",
+      "steps": [
+        {
+          "what": "buyer locks 10,000 TUSDC for 100 solar panels",
+          "by": "buyer",
+          "tx": "92021a7ba7ab96ba2a74fa482948802b0de0f0b203ecc27622033887733eec7e"
+        },
+        {
+          "what": "supplier accepts and is paid the 3,000 advance",
+          "by": "supplier",
+          "tx": "717853312fb4f619dd50c9194bcb14f6ee5cbcade31095c0009b7da5ce25072f"
+        },
+        {
+          "what": "receiver counts 92 panels",
+          "by": "receiver",
+          "tx": "916d4787b12829484b9b98ec2b48ae20e1c6154ca479035625f132b285db5cc5"
+        },
+        {
+          "what": "no dispute in time: supplier is paid 6,200 more, 9,200 in total",
+          "by": "anyone",
+          "tx": "8c98373291c1cd3efdadc8b8c6dd8474e776937e6925f2e8a3512dd63ad8536f"
+        },
+        {
+          "what": "deadline passed: buyer takes back 800 for what did not arrive",
+          "by": "buyer",
+          "tx": "997fa7011201a7d701f86234a025bec6b016e91b2e49433a63f97760238b17e4"
+        }
+      ]
+    },
+    {
+      "id": "C",
+      "title": "It arrives in two loads",
+      "orderId": 3,
+      "locked": "10000",
+      "supplierReceived": "10000",
+      "buyerGotBack": "0",
+      "supplier": "GB4TDTGOCACMZWYL2APTKF45HPHMZDICZ5CZVWLFPSNSCUI2VIV5EAZC",
+      "steps": [
+        {
+          "what": "buyer locks 10,000 TUSDC for 100 solar panels",
+          "by": "buyer",
+          "tx": "1f757d50aeae50c5cefa83e5b9f41fab09ebead822edd1bba1da42c66f855a9d"
+        },
+        {
+          "what": "supplier accepts",
+          "by": "supplier",
+          "tx": "51176a800333d103d38adbaa732b1ef5c8f034483420ebecc68274e23783fa35"
+        },
+        {
+          "what": "receiver counts 60 panels",
+          "by": "receiver",
+          "tx": "b8962f5a2d5fd8dd54fbeb7f925f00ba0d596db9fde69955523c6c550f42a1e3"
+        },
+        {
+          "what": "no dispute in time: supplier is paid 6,000 for the first load",
+          "by": "anyone",
+          "tx": "1432e4d855ee7cf6008caa75aecfcb80ae4ff4ae7b931e1491bff7b49d874e91"
+        },
+        {
+          "what": "receiver counts 40 panels",
+          "by": "receiver",
+          "tx": "a85beacb69f775279cbf387a82b874bd15ccb4c5f4d3e8813e9b60bf9d1f1609"
+        },
+        {
+          "what": "no dispute in time: supplier is paid the last 4,000",
+          "by": "anyone",
+          "tx": "2ee16fb26df424b0c8b282a12a9fe2a8d91fc5a84ddd4a8a78bda4affef00cd6"
+        }
+      ]
+    },
+    {
+      "id": "D",
+      "title": "The supplier disputes the count and the arbiter decides",
+      "orderId": 4,
+      "locked": "10000",
+      "supplierReceived": "9500",
+      "buyerGotBack": "500",
+      "supplier": "GBOLI3WMKHHVN2KQVZSFW6OXULAHMRCE3QSN5RVRCC4LIFRBLFBN3JYQ",
+      "steps": [
+        {
+          "what": "buyer locks 10,000 TUSDC for 100 solar panels",
+          "by": "buyer",
+          "tx": "8600e6287f712e9ade4afff1a85952b0419c92683a6ddc22fd7526b121ae0d51"
+        },
+        {
+          "what": "supplier accepts",
+          "by": "supplier",
+          "tx": "f68e8754fc84d557b0d7723698365383193be7382427d2a22f081f55af2d3490"
+        },
+        {
+          "what": "receiver counts 90 panels",
+          "by": "receiver",
+          "tx": "1784cac8bdcb20810bf92ffa8544f3fbf36e6c18f4ddeaf7209c47abeaca4773"
+        },
+        {
+          "what": "supplier disputes the count",
+          "by": "supplier",
+          "tx": "cfc5c9edc180a0765c233ecd1da77e6185fbe500572ce95c97b9f07302d41ba6"
+        },
+        {
+          "what": "arbiter rules that 95 arrived; supplier is paid 9,500",
+          "by": "arbiter",
+          "tx": "2de806d671dcba82e34c32bf93a4aa1574f5c17820274adf97d084e62a1be631"
+        },
+        {
+          "what": "deadline passed: buyer takes back 500 for what did not arrive",
+          "by": "buyer",
+          "tx": "90b6e19489d15c4d92c142e194fec62b76cc0f356cfa9ed5ffe4a4075cb04b40"
+        }
+      ]
+    },
+    {
+      "id": "E",
+      "title": "More arrives than was ordered",
+      "orderId": 5,
+      "locked": "10000",
+      "supplierReceived": "10000",
+      "buyerGotBack": "0",
+      "supplier": "GBWC46I6MR6NLMVT6CDGN3RNY6SX7KSN4J32JRWRDI4Q6G5DGJYXM4QS",
+      "steps": [
+        {
+          "what": "buyer locks 10,000 TUSDC for 100 solar panels",
+          "by": "buyer",
+          "tx": "ecab1c81ecc3a506f972da222fb9d2ef885cb23ca64c48dcb805cb4a8fffc726"
+        },
+        {
+          "what": "supplier accepts",
+          "by": "supplier",
+          "tx": "67a3e3e127b06d69549e1ad0f3c6315a82be7f568c3d6769e83da34fb12c1aa4"
+        },
+        {
+          "what": "receiver counts 105 panels",
+          "by": "receiver",
+          "tx": "d6b4938b247e97fb9a0f83e43665f5b54122df383e12f2aac82a38beef60da69"
+        },
+        {
+          "what": "no dispute in time: supplier is paid for the 100 ordered, not the 105",
+          "by": "anyone",
+          "tx": "5d1fafb18208a003eb42e61f8c633b311f0f10358a12165c196b84a46e6b4a7b"
+        }
+      ]
+    },
+    {
+      "id": "F",
+      "title": "The supplier disputes the count and the arbiter never answers",
+      "orderId": 6,
+      "locked": "10000",
+      "supplierReceived": "9000",
+      "buyerGotBack": "1000",
+      "supplier": "GD3S2TQO6QVKQMCWPYONOPYYFP2ZD2Z7N7IJMUJDOEFVTZJMRQ77BNAP",
+      "steps": [
+        {
+          "what": "buyer locks 10,000 TUSDC for 100 solar panels",
+          "by": "buyer",
+          "tx": "fcdc7d945cbb74b25131cea3028905d28cb242aba3c0d8f633713d7be7135ab3"
+        },
+        {
+          "what": "supplier accepts",
+          "by": "supplier",
+          "tx": "1ee5324c4fc1608e4c04a1e6bbf67e6d8968bb1aa3a1e5ee2fa631b15d0c9e34"
+        },
+        {
+          "what": "receiver counts 90 panels",
+          "by": "receiver",
+          "tx": "1ee87f42d88c9b5b57ad157796f14208c83f9d865fac1d1bafe006545a82f5e8"
+        },
+        {
+          "what": "supplier disputes the count",
+          "by": "supplier",
+          "tx": "ec87382cc77d7b95fef52cde113647582a92c0b655c31b0d249ddf0fffac0e7a"
+        },
+        {
+          "what": "the arbiter did not answer in time: the count of 90 stands, supplier is paid 9,000",
+          "by": "anyone",
+          "tx": "7d243ff33ebbafaaaf9f7f3476649ae4c3109cb9d180a4a5527f1675c03ff6b4"
+        },
+        {
+          "what": "deadline passed: buyer takes back 1,000 for what did not arrive",
+          "by": "buyer",
+          "tx": "d52dedb6338d097c1f08d0e2a23c279f169c3cc673aeb419b7dacc87b4945a92"
+        }
+      ]
+    }
+  ]
+}
