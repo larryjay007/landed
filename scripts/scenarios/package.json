@@ -1,0 +1,15 @@
+{
+  "name": "landed-scenarios",
+  "private": true,
+  "type": "module",
+  "description": "Runs Landed's demo scenarios as real transactions on Stellar testnet",
+  "scripts": {
+    "scenarios": "tsx run.ts"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^16.0.1"
+  },
+  "devDependencies": {
+    "tsx": "4.23.16"
+  }
+}
