@@ -41,4 +41,10 @@ pub enum Error {
     Inconsistent = 17,
     /// The supplier can still dispute this receipt, so it cannot be settled yet.
     DisputeWindowOpen = 18,
+    /// The accept-by time is not in the future, or is later than the deadline.
+    BadAcceptBy = 19,
+    /// The advance is more than half the order.
+    BadAdvance = 20,
+    /// The time the supplier had to accept the order has passed.
+    AcceptByPassed = 21,
 }

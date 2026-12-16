@@ -94,8 +94,45 @@ impl F {
     fn terms(&self, deadline: u64, dispute_window: u64) -> Terms {
         Terms {
             deadline,
+            accept_by: deadline,
             dispute_window,
+            advance_bps: 0,
         }
+    }
+
+    fn create_terms(&self, lines: Vec<LineSpec>, terms: Terms) -> u64 {
+        self.client().create_order(
+            &self.buyer,
+            &self.supplier,
+            &self.receiver,
+            &self.arbiter,
+            &self.token,
+            &lines,
+            &terms,
+        )
+    }
+
+    fn try_terms(&self, terms: Terms) -> Error {
+        err!(self.client().try_create_order(
+            &self.buyer,
+            &self.supplier,
+            &self.receiver,
+            &self.arbiter,
+            &self.token,
+            &self.bags(),
+            &terms,
+        ))
+    }
+
+    /// An accepted order for the 100 bags with this advance.
+    fn accepted_with_advance(&self, advance_bps: u32) -> u64 {
+        let terms = Terms {
+            advance_bps,
+            ..self.terms(DEADLINE, WINDOW)
+        };
+        let id = self.create_terms(self.bags(), terms);
+        self.client().accept(&id);
+        id
     }
 
     fn bags(&self) -> Vec<LineSpec> {
@@ -162,7 +199,7 @@ fn creating_an_order_locks_its_full_value() {
     assert_eq!(o.lines.len(), 1);
     let line = o.lines.get(0).unwrap();
     assert_eq!((line.qty_ordered, line.unit_price), (ORDERED, PRICE));
-    assert_eq!((line.qty_settled, line.paid), (0, 0));
+    assert_eq!((line.qty_settled, line.earned), (0, 0));
 }
 
 #[test]
@@ -399,14 +436,35 @@ fn the_supplier_accepts_and_only_the_supplier_signs() {
 }
 
 #[test]
-fn accepting_is_allowed_up_to_the_deadline_and_not_after() {
+fn accepting_is_allowed_up_to_the_accept_by_time_and_not_after() {
     let f = F::new();
-    let on_time = f.create();
-    let late = f.create();
-    f.at(DEADLINE);
+    let terms = Terms {
+        accept_by: T0 + 500,
+        ..f.terms(DEADLINE, WINDOW)
+    };
+    let on_time = f.create_terms(f.bags(), terms.clone());
+    let late = f.create_terms(f.bags(), terms);
+    f.at(T0 + 500);
     assert!(f.client().try_accept(&on_time).is_ok());
-    f.at(DEADLINE + 1);
-    assert_eq!(err!(f.client().try_accept(&late)), Error::DeadlinePassed);
+    f.at(T0 + 501);
+    assert_eq!(err!(f.client().try_accept(&late)), Error::AcceptByPassed);
+    // the buyer can still take the money back
+    f.client().cancel(&late);
+    assert_eq!(f.client().get_order(&late).refunded, TOTAL);
+}
+
+#[test]
+fn a_bad_accept_by_time_is_refused() {
+    let f = F::new();
+    let with = |accept_by: u64| Terms {
+        accept_by,
+        ..f.terms(DEADLINE, WINDOW)
+    };
+    assert_eq!(f.try_terms(with(T0)), Error::BadAcceptBy);
+    assert_eq!(f.try_terms(with(DEADLINE + 1)), Error::BadAcceptBy);
+    assert_eq!(f.bal(&f.id), 0);
+    f.create_terms(f.bags(), with(T0 + 1));
+    f.create_terms(f.bags(), with(DEADLINE));
 }
 
 #[test]
@@ -453,6 +511,161 @@ fn unknown_orders_and_receipts_are_reported() {
         Error::NoSuchReceipt
     );
     assert_eq!(err!(f.client().try_rule(&id, &0, &1)), Error::NoSuchReceipt);
+}
+
+// --- the advance ---------------------------------------------------------------------------
+
+#[test]
+fn accepting_pays_the_agreed_advance() {
+    let f = F::new();
+    let terms = Terms {
+        advance_bps: 3_000,
+        ..f.terms(DEADLINE, WINDOW)
+    };
+    let id = f.create_terms(f.bags(), terms);
+    let o = f.client().get_order(&id);
+    assert_eq!((o.advance, o.paid), (3_000 * USDC, 0));
+    assert_eq!(f.bal(&f.supplier), 0); // nothing moves before the supplier accepts
+
+    f.client().accept(&id);
+    let events = f.env.events().all().filter_by_contract(&f.id);
+    let released = Released {
+        order_id: id,
+        amount: 3_000 * USDC,
+        paid_total: 3_000 * USDC,
+    }
+    .to_xdr(&f.env, &f.id);
+    assert!(events.events().contains(&released));
+    assert_eq!(f.bal(&f.supplier), 3_000 * USDC);
+    assert_eq!(f.bal(&f.id), 7_000 * USDC);
+    let o = f.client().get_order(&id);
+    assert_eq!(
+        (o.advance, o.earned, o.paid),
+        (3_000 * USDC, 0, 3_000 * USDC)
+    );
+}
+
+#[test]
+fn deliveries_pay_off_the_advance_before_anything_more_goes_out() {
+    let f = F::new();
+    let id = f.accepted_with_advance(3_000);
+    let first = f.receipt(id, 20_000); // worth 2,000: still inside the advance
+    f.settle_now(id, first);
+    assert_eq!(f.bal(&f.supplier), 3_000 * USDC);
+    assert_eq!(f.client().get_order(&id).earned, 2_000 * USDC);
+
+    let second = f.receipt(id, 40_000); // 6,000 earned in total
+    f.settle_now(id, second);
+    assert_eq!(f.bal(&f.supplier), 6_000 * USDC);
+
+    let third = f.receipt(id, 32_000); // 92 bags in total
+    f.settle_now(id, third);
+    assert_eq!(f.bal(&f.supplier), 9_200 * USDC);
+    f.at(DEADLINE + 1);
+    f.client().reclaim(&id);
+    assert_eq!(f.bal(&f.supplier), 9_200 * USDC);
+    assert_eq!(f.bal(&f.buyer), START - 9_200 * USDC);
+    assert_eq!(f.bal(&f.id), 0);
+}
+
+#[test]
+fn a_delivery_worth_exactly_the_advance_pays_nothing_more() {
+    let f = F::new();
+    let id = f.accepted_with_advance(3_000);
+    let exact = f.receipt(id, 30_000);
+    f.settle_now(id, exact);
+    assert_eq!(f.bal(&f.supplier), 3_000 * USDC);
+    let sliver = f.receipt(id, 1); // one thousandth of a bag more: 0.1 USDC
+    f.settle_now(id, sliver);
+    assert_eq!(f.bal(&f.supplier), 3_000 * USDC + USDC / 10);
+}
+
+#[test]
+fn a_supplier_who_never_delivers_keeps_the_advance_and_nothing_else() {
+    let f = F::new();
+    let id = f.accepted_with_advance(3_000);
+    f.at(DEADLINE + 1);
+    f.client().reclaim(&id);
+    assert_eq!(f.bal(&f.supplier), 3_000 * USDC);
+    assert_eq!(f.bal(&f.buyer), START - 3_000 * USDC);
+    let o = f.client().get_order(&id);
+    assert_eq!((o.paid, o.refunded), (3_000 * USDC, 7_000 * USDC));
+}
+
+#[test]
+fn a_full_delivery_with_an_advance_pays_the_order_once() {
+    let f = F::new();
+    let id = f.accepted_with_advance(3_000);
+    let n = f.receipt(id, 100_000);
+    f.settle_now(id, n);
+    assert_eq!(f.bal(&f.supplier), TOTAL);
+    assert_eq!(f.bal(&f.id), 0);
+    assert_eq!(f.client().get_order(&id).status, Status::Closed);
+}
+
+#[test]
+fn the_advance_is_paid_off_by_any_line() {
+    let f = F::new();
+    let lines = Vec::from_array(
+        &f.env,
+        [
+            f.line("panels", 50_000, PRICE),
+            f.line("inverters", 50_000, PRICE),
+        ],
+    );
+    let terms = Terms {
+        advance_bps: 3_000,
+        ..f.terms(DEADLINE, WINDOW)
+    };
+    let id = f.create_terms(lines, terms);
+    f.client().accept(&id);
+    // every panel arrives and no inverter does: the supplier ends on the value of the panels
+    let n = f.receipt(id, 50_000);
+    f.settle_now(id, n);
+    f.at(DEADLINE + 1);
+    f.client().reclaim(&id);
+    assert_eq!(f.bal(&f.supplier), 5_000 * USDC);
+    assert_eq!(f.bal(&f.buyer), START - 5_000 * USDC);
+}
+
+#[test]
+fn the_advance_rounds_down() {
+    let f = F::new();
+    let terms = Terms {
+        advance_bps: 3_333,
+        ..f.terms(DEADLINE, WINDOW)
+    };
+    // worth 7 base units; 33.33% of that is 2.33
+    let lines = Vec::from_array(&f.env, [f.line("odd", 2_500, 3)]);
+    let id = f.create_terms(lines, terms);
+    f.client().accept(&id);
+    assert_eq!(f.bal(&f.supplier), 2);
+}
+
+#[test]
+fn an_advance_above_half_the_order_is_refused() {
+    let f = F::new();
+    let with = |advance_bps: u32| Terms {
+        advance_bps,
+        ..f.terms(DEADLINE, WINDOW)
+    };
+    assert_eq!(f.try_terms(with(5_001)), Error::BadAdvance);
+    assert_eq!(f.try_terms(with(u32::MAX)), Error::BadAdvance);
+    assert_eq!(f.bal(&f.id), 0);
+    f.create_terms(f.bags(), with(5_000));
+}
+
+#[test]
+fn cancelling_an_order_that_offers_an_advance_returns_everything() {
+    let f = F::new();
+    let terms = Terms {
+        advance_bps: 3_000,
+        ..f.terms(DEADLINE, WINDOW)
+    };
+    let id = f.create_terms(f.bags(), terms);
+    f.client().cancel(&id);
+    assert_eq!(f.bal(&f.buyer), START);
+    assert_eq!(f.bal(&f.supplier), 0);
 }
 
 // --- recording receipts --------------------------------------------------------------------
@@ -915,9 +1128,9 @@ fn lines_are_paid_independently() {
     let o = f.client().get_order(&id);
     let cement = o.lines.get(0).unwrap();
     let steel = o.lines.get(1).unwrap();
-    assert_eq!((cement.qty_settled, cement.paid), (0, 0));
+    assert_eq!((cement.qty_settled, cement.earned), (0, 0));
     assert_eq!(steel.qty_settled, 20_250);
-    assert_eq!(steel.paid, 20_250 * rebar / 1_000);
+    assert_eq!(steel.earned, 20_250 * rebar / 1_000);
 }
 
 // --- events --------------------------------------------------------------------------------
@@ -966,10 +1179,12 @@ proptest! {
 
     /// Whatever sequence of counts, disputes and rulings happens on a two-line order, money is
     /// conserved after every step, the supplier is never paid more than the order is worth, and at
-    /// the end the supplier holds exactly what the final quantities are worth.
+    /// the end the supplier holds exactly the larger of the advance and what the final quantities
+    /// are worth.
     #[test]
     fn money_is_conserved_and_never_overpaid(
-        steps in prop::collection::vec((0u32..2, 1i128..=60_000, any::<bool>(), 0i128..=120_000), 1..10)
+        steps in prop::collection::vec((0u32..2, 1i128..=60_000, any::<bool>(), 0i128..=120_000), 1..10),
+        advance_bps in 0u32..=5_000
     ) {
         let f = F::new();
         let c = f.client();
@@ -979,10 +1194,13 @@ proptest! {
             &f.env,
             [f.line("a", ordered[0], prices[0]), f.line("b", ordered[1], prices[1])],
         );
-        let id = f.create_with(lines);
+        let terms = Terms { advance_bps, ..f.terms(DEADLINE, WINDOW) };
+        let id = f.create_terms(lines, terms);
         c.accept(&id);
         let total = math::value(ordered[0], prices[0]).unwrap()
             + math::value(ordered[1], prices[1]).unwrap();
+        let advance = total * i128::from(advance_bps) / 10_000;
+        prop_assert_eq!(f.bal(&f.supplier), advance);
         prop_assert_eq!(c.get_order(&id).funded, total);
 
         let mut finals = [0i128; 2];
@@ -1011,9 +1229,10 @@ proptest! {
         if c.get_order(&id).status != Status::Closed {
             c.reclaim(&id);
         }
-        let expected: i128 = (0..2)
+        let earned: i128 = (0..2)
             .map(|l| math::payable(finals[l], ordered[l], prices[l]).unwrap())
             .sum();
+        let expected = earned.max(advance);
         let o = c.get_order(&id);
         prop_assert_eq!(o.status, Status::Closed);
         prop_assert_eq!(f.bal(&f.supplier), expected);

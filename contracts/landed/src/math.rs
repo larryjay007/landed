@@ -47,6 +47,15 @@ pub fn owed_now(payable_now: i128, paid_before: i128) -> Option<i128> {
     }
 }
 
+/// A share of an amount in basis points (3000 is 30%), rounded down. `None` if the amount is
+/// negative, the share is more than the whole, or the calculation overflows.
+pub fn share(amount: i128, bps: u32) -> Option<i128> {
+    if amount < 0 || bps > 10_000 {
+        return None;
+    }
+    amount.checked_mul(i128::from(bps)).map(|v| v / 10_000)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

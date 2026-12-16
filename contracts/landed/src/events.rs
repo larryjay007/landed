@@ -12,6 +12,7 @@ pub struct OrderCreated {
     pub arbiter: Address,
     pub token: Address,
     pub total: i128,
+    pub advance: i128,
     pub deadline: u64,
 }
 

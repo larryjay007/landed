@@ -6,6 +6,10 @@
 //! rest goes back to the buyer after the deadline. If the supplier disagrees with a count, an
 //! arbiter sets the quantity; the arbiter never splits money.
 //!
+//! An order can offer the supplier an advance, paid when they accept. Deliveries pay the advance
+//! off before anything more goes out, so the supplier's total is always the larger of the advance
+//! and the value of what arrived.
+//!
 //! All money maths lives in [`math`] and is exact: quantities are in thousandths of a unit,
 //! prices in the token's smallest units per whole unit, and rounding happens once per line on the
 //! running total, never per receipt.
@@ -74,7 +78,9 @@ impl Landed {
         buyer.require_auth();
         let Terms {
             deadline,
+            accept_by,
             dispute_window,
+            advance_bps,
         } = terms;
 
         // The supplier cannot count or judge their own delivery, and the arbiter cannot be
@@ -93,8 +99,14 @@ impl Landed {
         if deadline <= now || deadline > latest {
             return Err(Error::BadDeadline);
         }
+        if accept_by <= now || accept_by > deadline {
+            return Err(Error::BadAcceptBy);
+        }
         if !(MIN_DISPUTE_WINDOW..=MAX_DISPUTE_WINDOW).contains(&dispute_window) {
             return Err(Error::BadDisputeWindow);
+        }
+        if advance_bps > MAX_ADVANCE_BPS {
+            return Err(Error::BadAdvance);
         }
 
         let count = lines.len();
@@ -126,9 +138,11 @@ impl Landed {
                 qty_ordered: spec.qty_ordered,
                 unit_price: spec.unit_price,
                 qty_settled: 0,
-                paid: 0,
+                earned: 0,
             });
         }
+
+        let advance = math::share(total, advance_bps).ok_or(Error::Overflow)?;
 
         let order_id: u64 = env.storage().instance().get(&DataKey::NextId).unwrap_or(1);
         env.storage().instance().set(
@@ -147,9 +161,12 @@ impl Landed {
             token: token.clone(),
             lines: stored,
             deadline,
+            accept_by,
             dispute_window,
             status: Status::Funded,
             funded: total,
+            advance,
+            earned: 0,
             paid: 0,
             refunded: 0,
             receipt_count: 0,
@@ -167,25 +184,37 @@ impl Landed {
             arbiter,
             token,
             total,
+            advance,
             deadline,
         }
         .publish(&env);
         Ok(order_id)
     }
 
-    /// The supplier agrees to the order. Receipts can be recorded from now on.
+    /// The supplier agrees to the order and its terms, and is paid the advance if there is one.
+    /// Receipts can be recorded from now on. Only possible up to the order's `accept_by` time.
     pub fn accept(env: Env, order_id: u64) -> Result<(), Error> {
         let mut order = load_order(&env, order_id)?;
         order.supplier.require_auth();
         if order.status != Status::Funded {
             return Err(Error::WrongStatus);
         }
-        if env.ledger().timestamp() > order.deadline {
-            return Err(Error::DeadlinePassed);
+        if env.ledger().timestamp() > order.accept_by {
+            return Err(Error::AcceptByPassed);
         }
         order.status = Status::Accepted;
+        order.paid = order.advance;
         save_order(&env, order_id, &order);
         OrderAccepted { order_id }.publish(&env);
+        if order.advance > 0 {
+            pay(&env, &order.token, &order.supplier, order.advance);
+            Released {
+                order_id,
+                amount: order.advance,
+                paid_total: order.paid,
+            }
+            .publish(&env);
+        }
         Ok(())
     }
 
@@ -418,12 +447,17 @@ fn finalize(
         .checked_add(qty_final)
         .ok_or(Error::Overflow)?;
 
-    // Cumulative on the line: what is owed for everything counted so far, less what was paid.
+    // Cumulative on the line: the value of everything that counts so far.
     let payable = math::payable(line.qty_settled, line.qty_ordered, line.unit_price)
         .ok_or(Error::Overflow)?;
-    let owed = math::owed_now(payable, line.paid).ok_or(Error::Inconsistent)?;
-    line.paid = line.paid.checked_add(owed).ok_or(Error::Overflow)?;
+    let newly = math::owed_now(payable, line.earned).ok_or(Error::Inconsistent)?;
+    line.earned = payable;
     order.lines.set(receipt.line, line);
+    order.earned = order.earned.checked_add(newly).ok_or(Error::Overflow)?;
+
+    // Only what is earned beyond what the supplier already has (the advance) goes out now.
+    let owed =
+        math::owed_now(order.earned.max(order.paid), order.paid).ok_or(Error::Inconsistent)?;
     order.paid = order.paid.checked_add(owed).ok_or(Error::Overflow)?;
 
     // Never let the books drift: what is paid plus returned can never exceed what was locked.

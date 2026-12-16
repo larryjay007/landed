@@ -9,6 +9,8 @@ pub const MAX_RECEIPTS: u32 = 40;
 /// Shortest and longest time the supplier has to dispute a receipt, in seconds.
 pub const MIN_DISPUTE_WINDOW: u64 = 1;
 pub const MAX_DISPUTE_WINDOW: u64 = 30 * 24 * 60 * 60;
+/// Largest advance an order can offer, in basis points: half the order.
+pub const MAX_ADVANCE_BPS: u32 = 5_000;
 /// Furthest into the future a deadline can be, in seconds.
 pub const MAX_DEADLINE_AHEAD: u64 = 365 * 24 * 60 * 60;
 
@@ -18,8 +20,13 @@ pub const MAX_DEADLINE_AHEAD: u64 = 365 * 24 * 60 * 60;
 pub struct Terms {
     /// Last moment (seconds) a receipt can be recorded; the buyer can reclaim the rest after it.
     pub deadline: u64,
+    /// Last moment (seconds) the supplier can accept. Never later than the deadline, so a supplier
+    /// cannot accept at the last minute, take the advance and have no time left to deliver.
+    pub accept_by: u64,
     /// Seconds the supplier has to dispute a receipt.
     pub dispute_window: u64,
+    /// Share of the order paid to the supplier when they accept, in basis points (3000 is 30%).
+    pub advance_bps: u32,
 }
 
 /// One line as the buyer writes it when creating an order.
@@ -43,8 +50,8 @@ pub struct Line {
     pub unit_price: i128,
     /// Milli-units counted and final so far (receipts that are no longer open).
     pub qty_settled: i128,
-    /// Token units already paid to the supplier for this line.
-    pub paid: i128,
+    /// What the supplier has earned on this line: the value of what counts so far.
+    pub earned: i128,
 }
 
 #[contracttype]
@@ -73,12 +80,18 @@ pub struct Order {
     pub lines: Vec<Line>,
     /// Last moment (seconds) a receipt can be recorded; the buyer can reclaim the rest after it.
     pub deadline: u64,
+    /// Last moment (seconds) the supplier can accept the order.
+    pub accept_by: u64,
     /// Seconds the supplier has to dispute a receipt.
     pub dispute_window: u64,
     pub status: Status,
     /// Total locked when the order was created.
     pub funded: i128,
-    /// Total paid to the supplier so far.
+    /// Paid to the supplier when they accept. Deliveries pay it off before anything more goes out.
+    pub advance: i128,
+    /// Value of everything that counts so far, over all lines.
+    pub earned: i128,
+    /// Total paid to the supplier so far: once accepted, the larger of `advance` and `earned`.
     pub paid: i128,
     /// Total returned to the buyer so far.
     pub refunded: i128,
