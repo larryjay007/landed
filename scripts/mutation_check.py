@@ -348,6 +348,18 @@ MUTATIONS = [
     ),
     (
         "lib.rs",
+        "a payment is tried without asking whether the supplier can hold the token",
+        "if !matches!(token::Client::new(env, token).try_balance(to), Ok(Ok(_))) {",
+        "if false {",
+    ),
+    (
+        "lib.rs",
+        "a payment is tried without asking whether the supplier is frozen",
+        "        Ok(Ok(false))\n    )\n}",
+        "        Ok(Ok(true)) if false\n    )\n}",
+    ),
+    (
+        "lib.rs",
         "waiting money can be withdrawn twice",
         "        order.unpaid = 0;\n",
         "",
