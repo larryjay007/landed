@@ -40,6 +40,37 @@ pub struct ReceiptRecorded {
     pub evidence: Option<BytesN<32>>,
 }
 
+/// The supplier says goods were delivered that the receiver has not counted.
+#[contractevent]
+pub struct DeliveryClaimed {
+    #[topic]
+    pub order_id: u64,
+    #[topic]
+    pub receipt: u32,
+    pub line: u32,
+    pub qty: i128,
+    pub evidence: Option<BytesN<32>>,
+}
+
+/// The receiver answered a claim with their own count.
+#[contractevent]
+pub struct ClaimAnswered {
+    #[topic]
+    pub order_id: u64,
+    #[topic]
+    pub receipt: u32,
+    pub qty: i128,
+}
+
+/// Neither the receiver nor the arbiter answered a claim in time, so nothing counts for it.
+#[contractevent]
+pub struct ClaimLapsed {
+    #[topic]
+    pub order_id: u64,
+    #[topic]
+    pub receipt: u32,
+}
+
 #[contractevent]
 pub struct ReceiptDisputed {
     #[topic]

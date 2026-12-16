@@ -1,7 +1,9 @@
 //! Tests for the contract. The fixture is a buyer, supplier, receiver and arbiter, a test token,
 //! and an order for 100 bags of cement at 100 USDC each (10,000 USDC in total).
 
-use crate::events::{OrderAccepted, OrderCancelled, Released, RulingLapsed};
+use crate::events::{
+    ClaimLapsed, DeliveryClaimed, OrderAccepted, OrderCancelled, Released, RulingLapsed,
+};
 use crate::{math, Error, Landed, LandedClient, LineSpec, ReceiptState, Status, Terms};
 use proptest::prelude::*;
 use soroban_sdk::{
@@ -23,6 +25,9 @@ const T0: u64 = 1_000_000;
 const DEADLINE: u64 = T0 + 10_000;
 const WINDOW: u64 = 100;
 const RULING: u64 = 300;
+/// The first moment the buyer can take back the rest: the supplier has one dispute window after
+/// the deadline to claim a delivery that was never counted.
+const RECLAIM: u64 = DEADLINE + WINDOW + 1;
 
 /// Run a call that must fail with a contract error and give back that error.
 macro_rules! err {
@@ -174,6 +179,11 @@ impl F {
     fn settle_now(&self, id: u64, number: u32) {
         self.at(self.now() + WINDOW);
         self.client().settle_receipt(&id, &number);
+    }
+
+    /// The supplier claims a delivery on the bags line.
+    fn claim(&self, id: u64, qty: i128) -> u32 {
+        self.client().claim_delivery(&id, &0, &qty, &None)
     }
 
     /// True if `who` was asked to authorise the last call.
@@ -566,7 +576,7 @@ fn deliveries_pay_off_the_advance_before_anything_more_goes_out() {
     let third = f.receipt(id, 32_000); // 92 bags in total
     f.settle_now(id, third);
     assert_eq!(f.bal(&f.supplier), 9_200 * USDC);
-    f.at(DEADLINE + 1);
+    f.at(RECLAIM);
     f.client().reclaim(&id);
     assert_eq!(f.bal(&f.supplier), 9_200 * USDC);
     assert_eq!(f.bal(&f.buyer), START - 9_200 * USDC);
@@ -589,7 +599,7 @@ fn a_delivery_worth_exactly_the_advance_pays_nothing_more() {
 fn a_supplier_who_never_delivers_keeps_the_advance_and_nothing_else() {
     let f = F::new();
     let id = f.accepted_with_advance(3_000);
-    f.at(DEADLINE + 1);
+    f.at(RECLAIM);
     f.client().reclaim(&id);
     assert_eq!(f.bal(&f.supplier), 3_000 * USDC);
     assert_eq!(f.bal(&f.buyer), START - 3_000 * USDC);
@@ -627,7 +637,7 @@ fn the_advance_is_paid_off_by_any_line() {
     // every panel arrives and no inverter does: the supplier ends on the value of the panels
     let n = f.receipt(id, 50_000);
     f.settle_now(id, n);
-    f.at(DEADLINE + 1);
+    f.at(RECLAIM);
     f.client().reclaim(&id);
     assert_eq!(f.bal(&f.supplier), 5_000 * USDC);
     assert_eq!(f.bal(&f.buyer), START - 5_000 * USDC);
@@ -853,7 +863,7 @@ fn the_buyer_can_dispute_a_count_that_is_too_high() {
     assert_eq!(f.bal(&f.supplier), 0);
     f.client().rule(&id, &n, &80_000);
     assert_eq!(f.bal(&f.supplier), 80 * PRICE);
-    f.at(DEADLINE + WINDOW + 1);
+    f.at(RECLAIM);
     f.client().reclaim(&id);
     assert_eq!(f.bal(&f.buyer), START - 80 * PRICE);
     assert_eq!(f.bal(&f.id), 0);
@@ -1059,24 +1069,363 @@ fn ending_a_silent_dispute_needs_nobody_to_sign() {
     assert!(!f.authed(&f.arbiter));
 }
 
-/// The promise to the buyer: however unhelpful everyone else is, the order can be finished by
-/// deadline + dispute window + ruling window.
+/// The promise to the buyer: however slow everyone is, the order can be finished by
+/// deadline + three dispute windows + the ruling window. This walks the slowest path.
 #[test]
 fn every_order_can_be_finished_by_a_known_time() {
     let f = F::new();
     let id = f.accepted();
-    f.at(DEADLINE); // the latest possible receipt
-    let n = f.receipt(id, 30_000);
-    f.at(DEADLINE + WINDOW - 1); // disputed at the latest possible moment
+    f.at(DEADLINE + WINDOW); // the last moment the supplier can claim
+    let n = f.claim(id, 30_000);
+    f.at(DEADLINE + 2 * WINDOW - 1); // the receiver answers at the last moment
+    f.client().answer_claim(&id, &n, &20_000);
+    f.at(DEADLINE + 3 * WINDOW - 2); // and the answer is disputed at the last moment
     f.client().dispute(&id, &n, &f.supplier);
     // nobody else ever does anything again
-    f.at(DEADLINE + WINDOW + RULING);
+    f.at(DEADLINE + 3 * WINDOW + RULING);
     f.client().settle_receipt(&id, &n);
     f.client().reclaim(&id);
-    assert_eq!(f.bal(&f.supplier), 30 * PRICE);
-    assert_eq!(f.bal(&f.buyer), START - 30 * PRICE);
+    assert_eq!(f.bal(&f.supplier), 20 * PRICE);
+    assert_eq!(f.bal(&f.buyer), START - 20 * PRICE);
     assert_eq!(f.bal(&f.id), 0);
     assert_eq!(f.client().get_order(&id).status, Status::Closed);
+}
+
+// --- a delivery the receiver does not record -----------------------------------------------
+
+#[test]
+fn the_supplier_can_claim_a_delivery() {
+    let f = F::new();
+    let id = f.accepted();
+    let evidence = BytesN::from_array(&f.env, &[9u8; 32]);
+    let n = f
+        .client()
+        .claim_delivery(&id, &0, &100_000, &Some(evidence.clone()));
+    assert!(f.authed(&f.supplier));
+    assert!(!f.authed(&f.buyer));
+    assert!(!f.authed(&f.receiver));
+    assert!(!f.authed(&f.arbiter));
+    let events = f.env.events().all().filter_by_contract(&f.id);
+    let claimed = DeliveryClaimed {
+        order_id: id,
+        receipt: n,
+        line: 0,
+        qty: 100_000,
+        evidence: Some(evidence),
+    }
+    .to_xdr(&f.env, &f.id);
+    assert!(events.events().contains(&claimed));
+    let r = f.client().get_receipt(&id, &n);
+    assert_eq!(r.state, ReceiptState::Claimed);
+    assert_eq!((r.qty_claimed, r.qty_counted, r.qty_final), (100_000, 0, 0));
+    let o = f.client().get_order(&id);
+    assert_eq!((o.receipt_count, o.claim_count, o.open_receipts), (1, 1, 1));
+    assert!(o.lines.get(0).unwrap().claim_open);
+    assert_eq!(f.bal(&f.supplier), 0); // saying so pays nothing
+}
+
+#[test]
+fn the_receivers_answer_becomes_an_ordinary_count() {
+    let f = F::new();
+    let id = f.accepted();
+    let n = f.claim(id, 100_000);
+    f.at(T0 + 50);
+    f.client().answer_claim(&id, &n, &92_000);
+    assert!(f.authed(&f.receiver));
+    assert!(!f.authed(&f.buyer));
+    assert!(!f.authed(&f.supplier));
+    assert!(!f.authed(&f.arbiter));
+    let r = f.client().get_receipt(&id, &n);
+    assert_eq!(r.state, ReceiptState::Pending);
+    assert_eq!((r.qty_claimed, r.qty_counted), (100_000, 92_000));
+    assert!(!f.client().get_order(&id).lines.get(0).unwrap().claim_open);
+    // the time to dispute it runs from the answer
+    f.at(T0 + 50 + WINDOW - 1);
+    assert_eq!(
+        err!(f.client().try_settle_receipt(&id, &n)),
+        Error::DisputeWindowOpen
+    );
+    f.at(T0 + 50 + WINDOW);
+    f.client().settle_receipt(&id, &n);
+    assert_eq!(f.bal(&f.supplier), 92 * PRICE);
+}
+
+#[test]
+fn a_receiver_who_says_nothing_arrived_can_be_disputed() {
+    let f = F::new();
+    let id = f.accepted();
+    let n = f.claim(id, 100_000);
+    f.client().answer_claim(&id, &n, &0);
+    f.client().dispute(&id, &n, &f.supplier);
+    f.client().rule(&id, &n, &100_000);
+    assert_eq!(f.bal(&f.supplier), TOTAL);
+}
+
+#[test]
+fn the_receiver_can_answer_until_their_time_is_up_and_not_after() {
+    let f = F::new();
+    let two = Vec::from_array(
+        &f.env,
+        [
+            f.line("panels", ORDERED, PRICE),
+            f.line("inverters", ORDERED, PRICE),
+        ],
+    );
+    let id = f.create_with(two);
+    f.client().accept(&id);
+    let in_time = f.client().claim_delivery(&id, &0, &10_000, &None);
+    let too_late = f.client().claim_delivery(&id, &1, &10_000, &None);
+    f.at(T0 + WINDOW - 1);
+    f.client().answer_claim(&id, &in_time, &10_000);
+    f.at(T0 + WINDOW);
+    assert_eq!(
+        err!(f.client().try_answer_claim(&id, &too_late, &10_000)),
+        Error::ResponseWindowClosed
+    );
+}
+
+#[test]
+fn only_a_claim_can_be_answered() {
+    let f = F::new();
+    let id = f.accepted();
+    let n = f.receipt(id, 90_000);
+    assert_eq!(
+        err!(f.client().try_answer_claim(&id, &n, &1_000)),
+        Error::WrongReceiptState
+    );
+}
+
+#[test]
+fn a_claim_cannot_be_disputed_before_it_is_answered() {
+    let f = F::new();
+    let id = f.accepted();
+    let n = f.claim(id, 100_000);
+    for who in [&f.buyer, &f.supplier] {
+        assert_eq!(
+            err!(f.client().try_dispute(&id, &n, who)),
+            Error::WrongReceiptState
+        );
+    }
+}
+
+#[test]
+fn the_arbiter_waits_for_the_receiver_and_then_decides() {
+    let f = F::new();
+    let id = f.accepted();
+    let n = f.claim(id, 100_000);
+    f.at(T0 + WINDOW - 1);
+    assert_eq!(
+        err!(f.client().try_rule(&id, &n, &100_000)),
+        Error::ResponseWindowOpen
+    );
+    f.at(T0 + WINDOW); // the receiver's time has just ended
+    f.client().rule(&id, &n, &100_000);
+    assert!(f.authed(&f.arbiter));
+    assert_eq!(f.bal(&f.supplier), TOTAL);
+    assert_eq!(f.client().get_order(&id).status, Status::Closed);
+}
+
+#[test]
+fn the_arbiters_time_on_a_claim_starts_when_the_receivers_ends() {
+    let f = F::new();
+    let two = Vec::from_array(
+        &f.env,
+        [
+            f.line("panels", ORDERED, PRICE),
+            f.line("inverters", ORDERED, PRICE),
+        ],
+    );
+    let id = f.create_with(two);
+    f.client().accept(&id);
+    let in_time = f.client().claim_delivery(&id, &0, &10_000, &None);
+    let too_late = f.client().claim_delivery(&id, &1, &10_000, &None);
+    f.at(T0 + WINDOW + RULING - 1);
+    f.client().rule(&id, &in_time, &10_000);
+    f.at(T0 + WINDOW + RULING);
+    assert_eq!(
+        err!(f.client().try_rule(&id, &too_late, &10_000)),
+        Error::RulingWindowClosed
+    );
+}
+
+#[test]
+fn a_claim_that_nobody_answers_pays_nothing() {
+    let f = F::new();
+    let id = f.accepted();
+    let n = f.claim(id, 100_000);
+    f.at(T0 + WINDOW - 1);
+    assert_eq!(
+        err!(f.client().try_settle_receipt(&id, &n)),
+        Error::ResponseWindowOpen
+    );
+    f.at(T0 + WINDOW + RULING - 1);
+    assert_eq!(
+        err!(f.client().try_settle_receipt(&id, &n)),
+        Error::RulingWindowOpen
+    );
+    f.at(T0 + WINDOW + RULING);
+    f.client().settle_receipt(&id, &n);
+    let events = f.env.events().all().filter_by_contract(&f.id);
+    let lapsed = ClaimLapsed {
+        order_id: id,
+        receipt: n,
+    }
+    .to_xdr(&f.env, &f.id);
+    assert!(events.events().contains(&lapsed));
+    assert_eq!(f.bal(&f.supplier), 0);
+    let r = f.client().get_receipt(&id, &n);
+    assert_eq!((r.state, r.qty_final), (ReceiptState::Settled, 0));
+    let o = f.client().get_order(&id);
+    assert_eq!(o.open_receipts, 0);
+    assert!(!o.lines.get(0).unwrap().claim_open);
+}
+
+#[test]
+fn while_a_line_has_an_open_claim_the_receiver_must_answer_it() {
+    let f = F::new();
+    let two = Vec::from_array(
+        &f.env,
+        [
+            f.line("panels", ORDERED, PRICE),
+            f.line("inverters", ORDERED, PRICE),
+        ],
+    );
+    let id = f.create_with(two);
+    let c = f.client();
+    c.accept(&id);
+    let n = c.claim_delivery(&id, &0, &60_000, &None);
+    // recording the same load separately would let it be counted twice
+    assert_eq!(
+        err!(c.try_record_receipt(&id, &0, &60_000, &None)),
+        Error::ClaimOpen
+    );
+    // the other line is not affected
+    assert!(c.try_record_receipt(&id, &1, &5_000, &None).is_ok());
+    // once it is answered, later loads can be recorded as usual
+    c.answer_claim(&id, &n, &60_000);
+    assert!(c.try_record_receipt(&id, &0, &40_000, &None).is_ok());
+}
+
+#[test]
+fn a_ruling_on_a_claim_frees_the_line() {
+    let f = F::new();
+    let id = f.accepted();
+    let n = f.claim(id, 60_000);
+    f.at(T0 + WINDOW);
+    f.client().rule(&id, &n, &60_000);
+    assert!(!f.client().get_order(&id).lines.get(0).unwrap().claim_open);
+    assert!(f
+        .client()
+        .try_record_receipt(&id, &0, &40_000, &None)
+        .is_ok());
+}
+
+#[test]
+fn settling_an_ordinary_count_does_not_free_a_claimed_line() {
+    let f = F::new();
+    let id = f.accepted();
+    let earlier = f.receipt(id, 20_000);
+    f.at(T0 + WINDOW - 1);
+    f.claim(id, 60_000);
+    f.at(T0 + WINDOW);
+    f.client().settle_receipt(&id, &earlier);
+    assert!(f.client().get_order(&id).lines.get(0).unwrap().claim_open);
+}
+
+#[test]
+fn a_line_takes_one_claim_at_a_time() {
+    let f = F::new();
+    let id = f.accepted();
+    f.claim(id, 60_000);
+    assert_eq!(
+        err!(f.client().try_claim_delivery(&id, &0, &60_000, &None)),
+        Error::ClaimOpen
+    );
+}
+
+#[test]
+fn bad_claims_and_answers_are_refused() {
+    let f = F::new();
+    let funded = f.create();
+    let c = f.client();
+    assert_eq!(
+        err!(c.try_claim_delivery(&funded, &0, &1_000, &None)),
+        Error::WrongStatus
+    );
+    let id = f.accepted();
+    for qty in [0, -1, math::MAX_QTY + 1] {
+        assert_eq!(
+            err!(c.try_claim_delivery(&id, &0, &qty, &None)),
+            Error::BadQuantity
+        );
+    }
+    assert_eq!(
+        err!(c.try_claim_delivery(&id, &1, &1_000, &None)),
+        Error::NoSuchLine
+    );
+    let n = f.claim(id, 1_000);
+    for qty in [-1, math::MAX_QTY + 1] {
+        assert_eq!(err!(c.try_answer_claim(&id, &n, &qty)), Error::BadQuantity);
+    }
+}
+
+#[test]
+fn claims_are_allowed_for_one_window_after_the_deadline_and_not_longer() {
+    let f = F::new();
+    let on_time = f.accepted();
+    let late = f.accepted();
+    f.at(DEADLINE + WINDOW);
+    assert!(f
+        .client()
+        .try_claim_delivery(&on_time, &0, &1_000, &None)
+        .is_ok());
+    f.at(DEADLINE + WINDOW + 1);
+    assert_eq!(
+        err!(f.client().try_claim_delivery(&late, &0, &1_000, &None)),
+        Error::DeadlinePassed
+    );
+}
+
+#[test]
+fn an_open_claim_blocks_the_buyer_from_taking_the_money_back() {
+    let f = F::new();
+    let id = f.accepted();
+    f.at(DEADLINE + WINDOW);
+    f.claim(id, 100_000);
+    f.at(RECLAIM);
+    assert_eq!(err!(f.client().try_reclaim(&id)), Error::ReceiptsOpen);
+}
+
+#[test]
+fn claims_and_receipts_do_not_use_up_each_others_room() {
+    let f = F::new();
+    let id = f.accepted();
+    for _ in 0..10 {
+        let n = f.claim(id, 1);
+        f.client().answer_claim(&id, &n, &0);
+    }
+    assert_eq!(
+        err!(f.client().try_claim_delivery(&id, &0, &1, &None)),
+        Error::TooManyClaims
+    );
+    // the receiver still has all forty
+    for _ in 0..40 {
+        f.receipt(id, 1);
+    }
+    assert_eq!(
+        err!(f.client().try_record_receipt(&id, &0, &1, &None)),
+        Error::TooManyReceipts
+    );
+
+    // and a receiver who fills the order with tiny counts cannot stop a claim
+    let other = f.accepted();
+    for _ in 0..40 {
+        f.receipt(other, 1);
+    }
+    assert!(f
+        .client()
+        .try_claim_delivery(&other, &0, &99_000, &None)
+        .is_ok());
 }
 
 // --- getting the rest back -----------------------------------------------------------------
@@ -1087,9 +1436,9 @@ fn the_buyer_reclaims_what_was_not_delivered_after_the_deadline() {
     let id = f.accepted();
     let n = f.receipt(id, 92_000);
     f.settle_now(id, n);
-    f.at(DEADLINE); // the deadline itself is still too early
+    f.at(RECLAIM - 1); // the supplier can still claim a delivery, so this is too early
     assert_eq!(err!(f.client().try_reclaim(&id)), Error::DeadlineNotReached);
-    f.at(DEADLINE + 1);
+    f.at(RECLAIM);
     f.client().reclaim(&id);
     assert!(f.authed(&f.buyer));
     assert!(!f.authed(&f.supplier));
@@ -1106,7 +1455,7 @@ fn the_buyer_reclaims_what_was_not_delivered_after_the_deadline() {
 fn reclaiming_with_nothing_delivered_returns_everything() {
     let f = F::new();
     let id = f.accepted();
-    f.at(DEADLINE + 1);
+    f.at(RECLAIM);
     f.client().reclaim(&id);
     assert_eq!(f.bal(&f.buyer), START);
     assert_eq!(f.bal(&f.supplier), 0);
@@ -1118,7 +1467,7 @@ fn reclaiming_is_blocked_while_a_receipt_is_open_or_disputed() {
     let f = F::new();
     let id = f.accepted();
     let n = f.receipt(id, 90_000);
-    f.at(DEADLINE + 1);
+    f.at(RECLAIM);
     // pending: its window is over but nobody has settled it yet
     assert_eq!(err!(f.client().try_reclaim(&id)), Error::ReceiptsOpen);
     f.client().settle_receipt(&id, &n);
@@ -1126,7 +1475,7 @@ fn reclaiming_is_blocked_while_a_receipt_is_open_or_disputed() {
     f.at(DEADLINE);
     let m = f.receipt(id, 5_000);
     f.client().dispute(&id, &m, &f.supplier);
-    f.at(DEADLINE + 1);
+    f.at(RECLAIM);
     assert_eq!(err!(f.client().try_reclaim(&id)), Error::ReceiptsOpen);
     f.client().rule(&id, &m, &5_000);
     f.client().reclaim(&id);
@@ -1168,7 +1517,7 @@ fn scenario_b_less_arrives_and_the_rest_goes_back() {
     assert_eq!(f.bal(&f.supplier), 9_200 * USDC);
     assert_eq!(f.bal(&f.id), 800 * USDC); // held, not yet returned
     assert_eq!(f.client().get_order(&id).status, Status::Accepted);
-    f.at(DEADLINE + 1);
+    f.at(RECLAIM);
     f.client().reclaim(&id);
     assert_eq!(f.bal(&f.supplier), 9_200 * USDC);
     assert_eq!(f.bal(&f.buyer), START - 9_200 * USDC);
@@ -1198,7 +1547,7 @@ fn scenario_d_the_supplier_disputes_and_the_arbiter_decides() {
     f.client().dispute(&id, &n, &f.supplier);
     f.client().rule(&id, &n, &95_000);
     assert_eq!(f.bal(&f.supplier), 95 * PRICE);
-    f.at(DEADLINE + 1);
+    f.at(RECLAIM);
     f.client().reclaim(&id);
     assert_eq!(f.bal(&f.buyer), START - 95 * PRICE);
     assert_eq!(f.bal(&f.id), 0);
@@ -1394,7 +1743,7 @@ proptest! {
             prop_assert!(o.paid <= o.funded);
         }
 
-        f.at(DEADLINE + 1);
+        f.at(RECLAIM);
         if c.get_order(&id).status != Status::Closed {
             c.reclaim(&id);
         }

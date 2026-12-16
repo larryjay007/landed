@@ -4,8 +4,11 @@ use soroban_sdk::{contracttype, Address, BytesN, String, Vec};
 pub const MAX_LINES: u32 = 20;
 /// Longest line label, in bytes.
 pub const MAX_LABEL_BYTES: u32 = 64;
-/// Most receipts one order can hold. Keeps every call within the network's read limits.
+/// Most receipts the receiver can record on one order. Keeps an order's size bounded.
 pub const MAX_RECEIPTS: u32 = 40;
+/// Most deliveries the supplier can claim on one order. Counted separately from receipts, so
+/// neither side can use up the other's room.
+pub const MAX_CLAIMS: u32 = 10;
 /// Shortest and longest time the supplier has to dispute a receipt, in seconds.
 pub const MIN_DISPUTE_WINDOW: u64 = 1;
 pub const MAX_DISPUTE_WINDOW: u64 = 30 * 24 * 60 * 60;
@@ -58,6 +61,9 @@ pub struct Line {
     pub qty_settled: i128,
     /// What the supplier has earned on this line: the value of what counts so far.
     pub earned: i128,
+    /// True while the supplier has a claim on this line that the receiver has not answered and
+    /// the arbiter has not decided.
+    pub claim_open: bool,
 }
 
 #[contracttype]
@@ -103,17 +109,23 @@ pub struct Order {
     pub paid: i128,
     /// Total returned to the buyer so far.
     pub refunded: i128,
+    /// Receipts and claims so far. They share one numbering.
     pub receipt_count: u32,
-    /// Receipts still waiting for the dispute window to pass or for a ruling.
+    /// How many of those began as a claim by the supplier.
+    pub claim_count: u32,
+    /// Receipts and claims that are not final yet.
     pub open_receipts: u32,
 }
 
 #[contracttype]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ReceiptState {
-    /// Recorded; the supplier can still dispute it until the window ends.
+    /// The supplier says goods were delivered; waiting for the receiver to answer with a count,
+    /// and after that for the arbiter.
+    Claimed,
+    /// Counted by the receiver; either side can still dispute it until the window ends.
     Pending,
-    /// The supplier disputed it; waiting for the arbiter.
+    /// The buyer or the supplier disputed it; waiting for the arbiter.
     Disputed,
     /// Final. The quantity counts towards payment.
     Settled,
@@ -123,6 +135,9 @@ pub enum ReceiptState {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Receipt {
     pub line: u32,
+    /// What the supplier said was delivered, in milli-units. Zero if the receiver recorded it
+    /// without being asked.
+    pub qty_claimed: i128,
     /// What the receiver counted, in milli-units.
     pub qty_counted: i128,
     /// What finally counts: the counted quantity, or the arbiter's ruling. Zero until settled.

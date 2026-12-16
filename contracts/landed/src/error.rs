@@ -55,4 +55,12 @@ pub enum Error {
     RulingWindowClosed = 24,
     /// Only the order's buyer or its supplier can dispute a count.
     NotAParty = 25,
+    /// This line has a delivery claim that has not been answered or decided yet.
+    ClaimOpen = 26,
+    /// The receiver still has time to answer this claim.
+    ResponseWindowOpen = 27,
+    /// The receiver's time to answer this claim is over; it is with the arbiter now.
+    ResponseWindowClosed = 28,
+    /// The supplier has already claimed the most deliveries an order can hold.
+    TooManyClaims = 29,
 }

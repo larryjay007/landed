@@ -7,6 +7,10 @@
 //! count, an arbiter sets the quantity; the arbiter never splits money, and if the arbiter does not answer
 //! in the agreed time the receiver's count stands.
 //!
+//! If goods arrive and the receiver records nothing, the supplier can claim the delivery. The
+//! receiver then has a window to answer with their count, and after that the arbiter decides.
+//! Nobody is paid on their own word: a claim that neither of them answers pays nothing.
+//!
 //! An order can offer the supplier an advance, paid when they accept. Deliveries pay the advance
 //! off before anything more goes out, so the supplier's total is always the larger of the advance
 //! and the value of what arrived.
@@ -33,8 +37,9 @@ pub use error::Error;
 pub use types::*;
 
 use events::{
-    OrderAccepted, OrderCancelled, OrderClosed, OrderCreated, ReceiptDisputed, ReceiptRecorded,
-    ReceiptRuled, ReceiptSettled, Refunded, Released, RulingLapsed,
+    ClaimAnswered, ClaimLapsed, DeliveryClaimed, OrderAccepted, OrderCancelled, OrderClosed,
+    OrderCreated, ReceiptDisputed, ReceiptRecorded, ReceiptRuled, ReceiptSettled, Refunded,
+    Released, RulingLapsed,
 };
 use soroban_sdk::{contract, contractimpl, contracttype, token, Address, BytesN, Env, Vec};
 
@@ -144,6 +149,7 @@ impl Landed {
                 unit_price: spec.unit_price,
                 qty_settled: 0,
                 earned: 0,
+                claim_open: false,
             });
         }
 
@@ -176,6 +182,7 @@ impl Landed {
             paid: 0,
             refunded: 0,
             receipt_count: 0,
+            claim_count: 0,
             open_receipts: 0,
         };
         save_order(&env, order_id, &order);
@@ -268,10 +275,18 @@ impl Landed {
         if !(1..=math::MAX_QTY).contains(&qty) {
             return Err(Error::BadQuantity);
         }
-        if line >= order.lines.len() {
+        let Some(on_line) = order.lines.get(line) else {
             return Err(Error::NoSuchLine);
+        };
+        if on_line.claim_open {
+            // The claim may be for this very load. Answer it instead, or it could count twice.
+            return Err(Error::ClaimOpen);
         }
-        if order.receipt_count >= MAX_RECEIPTS {
+        let recorded = order
+            .receipt_count
+            .checked_sub(order.claim_count)
+            .ok_or(Error::Inconsistent)?;
+        if recorded >= MAX_RECEIPTS {
             return Err(Error::TooManyReceipts);
         }
 
@@ -284,6 +299,7 @@ impl Landed {
             number,
             &Receipt {
                 line,
+                qty_claimed: 0,
                 qty_counted: qty,
                 qty_final: 0,
                 evidence: evidence.clone(),
@@ -302,6 +318,111 @@ impl Landed {
         }
         .publish(&env);
         Ok(number)
+    }
+
+    /// The supplier says `qty` milli-units of `line` were delivered and nobody has counted them.
+    /// Returns the claim's number (claims and receipts share one numbering).
+    ///
+    /// The receiver has one dispute window to answer with their own count. If they don't, the
+    /// arbiter decides. Possible until one dispute window after the deadline, so goods that
+    /// arrive on the last day can still be claimed. One open claim per line at a time.
+    pub fn claim_delivery(
+        env: Env,
+        order_id: u64,
+        line: u32,
+        qty: i128,
+        evidence: Option<BytesN<32>>,
+    ) -> Result<u32, Error> {
+        let mut order = load_order(&env, order_id)?;
+        order.supplier.require_auth();
+        if order.status != Status::Accepted {
+            return Err(Error::WrongStatus);
+        }
+        let now = env.ledger().timestamp();
+        if now > claims_until(&order)? {
+            return Err(Error::DeadlinePassed);
+        }
+        if !(1..=math::MAX_QTY).contains(&qty) {
+            return Err(Error::BadQuantity);
+        }
+        let Some(mut on_line) = order.lines.get(line) else {
+            return Err(Error::NoSuchLine);
+        };
+        if on_line.claim_open {
+            return Err(Error::ClaimOpen);
+        }
+        if order.claim_count >= MAX_CLAIMS {
+            return Err(Error::TooManyClaims);
+        }
+        on_line.claim_open = true;
+        order.lines.set(line, on_line);
+
+        let number = order.receipt_count;
+        order.receipt_count = number.checked_add(1).ok_or(Error::Overflow)?;
+        order.claim_count = order.claim_count.checked_add(1).ok_or(Error::Overflow)?;
+        order.open_receipts = order.open_receipts.checked_add(1).ok_or(Error::Overflow)?;
+        save_receipt(
+            &env,
+            order_id,
+            number,
+            &Receipt {
+                line,
+                qty_claimed: qty,
+                qty_counted: 0,
+                qty_final: 0,
+                evidence: evidence.clone(),
+                recorded_at: now,
+                disputed_at: 0,
+                state: ReceiptState::Claimed,
+            },
+        );
+        save_order(&env, order_id, &order);
+        DeliveryClaimed {
+            order_id,
+            receipt: number,
+            line,
+            qty,
+            evidence,
+        }
+        .publish(&env);
+        Ok(number)
+    }
+
+    /// The receiver answers a claim with what they counted (zero if nothing arrived), strictly
+    /// before the claim's window ends. From then on it is an ordinary count: the buyer or the
+    /// supplier can dispute it, and otherwise it settles.
+    pub fn answer_claim(env: Env, order_id: u64, receipt: u32, qty: i128) -> Result<(), Error> {
+        let mut order = load_order(&env, order_id)?;
+        order.receiver.require_auth();
+        if order.status != Status::Accepted {
+            return Err(Error::WrongStatus);
+        }
+        let mut r = load_receipt(&env, order_id, receipt)?;
+        if r.state != ReceiptState::Claimed {
+            return Err(Error::WrongReceiptState);
+        }
+        let now = env.ledger().timestamp();
+        if now >= window_end(&order, &r)? {
+            return Err(Error::ResponseWindowClosed);
+        }
+        if !(0..=math::MAX_QTY).contains(&qty) {
+            return Err(Error::BadQuantity);
+        }
+        let mut on_line = order.lines.get(r.line).ok_or(Error::Inconsistent)?;
+        on_line.claim_open = false;
+        order.lines.set(r.line, on_line);
+        r.state = ReceiptState::Pending;
+        r.qty_counted = qty;
+        r.recorded_at = now;
+        save_receipt(&env, order_id, receipt, &r);
+        save_order(&env, order_id, &order);
+        ClaimAnswered {
+            order_id,
+            receipt,
+            qty,
+        }
+        .publish(&env);
+        Ok(())
     }
 
     /// The buyer or the supplier disagrees with a count (`by` says which, and signs): the supplier
@@ -337,13 +458,15 @@ impl Landed {
         Ok(())
     }
 
-    /// Make a receipt final at the receiver's count, and pay the supplier for it straight away.
-    /// This is possible in two cases:
+    /// Make a receipt final without anybody deciding anything, because the time to do so has
+    /// passed. There are three cases:
     ///
-    /// - nobody disputed it and the supplier's window has ended
-    ///   (`now >= recorded_at + dispute_window`), or
-    /// - the supplier disputed it and the arbiter did not rule in time
-    ///   (`now >= disputed_at + ruling_window`).
+    /// - nobody disputed the receiver's count in time: the count stands and is paid
+    ///   (`now >= recorded_at + dispute_window`);
+    /// - the count was disputed and the arbiter did not rule in time: the count stands and is
+    ///   paid (`now >= disputed_at + ruling_window`);
+    /// - the supplier claimed a delivery and neither the receiver nor the arbiter answered in
+    ///   time: nothing counts (`now >= recorded_at + dispute_window + ruling_window`).
     ///
     /// Nobody has to sign: the chain has no timers, so a person (or a bot) must trigger it.
     pub fn settle_receipt(env: Env, order_id: u64, receipt: u32) -> Result<(), Error> {
@@ -353,44 +476,53 @@ impl Landed {
         }
         let mut r = load_receipt(&env, order_id, receipt)?;
         let now = env.ledger().timestamp();
-        let disputed = match r.state {
+        let was = r.state;
+        match was {
             ReceiptState::Pending => {
                 if now < window_end(&order, &r)? {
                     return Err(Error::DisputeWindowOpen);
                 }
-                false
+            }
+            ReceiptState::Claimed => {
+                if now < window_end(&order, &r)? {
+                    return Err(Error::ResponseWindowOpen);
+                }
+                if now < ruling_end(&order, &r)? {
+                    return Err(Error::RulingWindowOpen);
+                }
             }
             ReceiptState::Disputed => {
                 if now < ruling_end(&order, &r)? {
                     return Err(Error::RulingWindowOpen);
                 }
-                true
             }
             ReceiptState::Settled => return Err(Error::WrongReceiptState),
-        };
+        }
+        // A claim nobody answered has no count, so it settles at zero.
         let qty_final = r.qty_counted;
         finalize(&env, order_id, &mut order, receipt, &mut r, qty_final)?;
-        if disputed {
-            RulingLapsed {
+        match was {
+            ReceiptState::Claimed => ClaimLapsed { order_id, receipt }.publish(&env),
+            ReceiptState::Disputed => RulingLapsed {
                 order_id,
                 receipt,
                 qty_final,
             }
-            .publish(&env);
-        } else {
-            ReceiptSettled {
+            .publish(&env),
+            _ => ReceiptSettled {
                 order_id,
                 receipt,
                 qty_final,
             }
-            .publish(&env);
+            .publish(&env),
         }
         Ok(())
     }
 
-    /// The arbiter decides a disputed receipt by setting the quantity that counts (zero is
-    /// allowed). Only possible strictly before `disputed_at + ruling_window`. The ruling is final.
-    /// The arbiter sets a quantity, never an amount of money.
+    /// The arbiter decides a disputed count, or a claim the receiver did not answer, by setting
+    /// the quantity that counts (zero is allowed). They have `ruling_window` seconds, starting
+    /// when the dispute was raised or when the receiver's time to answer ended. The ruling is
+    /// final. The arbiter sets a quantity, never an amount of money.
     pub fn rule(env: Env, order_id: u64, receipt: u32, qty_final: i128) -> Result<(), Error> {
         let mut order = load_order(&env, order_id)?;
         order.arbiter.require_auth();
@@ -398,8 +530,14 @@ impl Landed {
             return Err(Error::WrongStatus);
         }
         let mut r = load_receipt(&env, order_id, receipt)?;
-        if r.state != ReceiptState::Disputed {
-            return Err(Error::WrongReceiptState);
+        match r.state {
+            ReceiptState::Disputed => {}
+            ReceiptState::Claimed => {
+                if env.ledger().timestamp() < window_end(&order, &r)? {
+                    return Err(Error::ResponseWindowOpen);
+                }
+            }
+            _ => return Err(Error::WrongReceiptState),
         }
         if env.ledger().timestamp() >= ruling_end(&order, &r)? {
             return Err(Error::RulingWindowClosed);
@@ -419,16 +557,16 @@ impl Landed {
         Ok(())
     }
 
-    /// After the deadline the buyer takes back whatever is still locked. Refused while any
-    /// receipt is waiting for its window to end or for the arbiter, so nothing can be reclaimed
-    /// from under a pending payment.
+    /// The buyer takes back whatever is still locked, once the deadline and the supplier's time
+    /// to claim a delivery (one dispute window more) have both passed. Refused while any receipt
+    /// or claim is not final, so nothing can be reclaimed from under a pending payment.
     pub fn reclaim(env: Env, order_id: u64) -> Result<(), Error> {
         let mut order = load_order(&env, order_id)?;
         order.buyer.require_auth();
         if order.status != Status::Accepted {
             return Err(Error::WrongStatus);
         }
-        if env.ledger().timestamp() <= order.deadline {
+        if env.ledger().timestamp() <= claims_until(&order)? {
             return Err(Error::DeadlineNotReached);
         }
         if order.open_receipts != 0 {
@@ -482,6 +620,7 @@ fn finalize(
     receipt: &mut Receipt,
     qty_final: i128,
 ) -> Result<(), Error> {
+    let was_claim = receipt.state == ReceiptState::Claimed;
     receipt.qty_final = qty_final;
     receipt.state = ReceiptState::Settled;
     order.open_receipts = order
@@ -490,6 +629,9 @@ fn finalize(
         .ok_or(Error::Inconsistent)?;
 
     let mut line = order.lines.get(receipt.line).ok_or(Error::Inconsistent)?;
+    if was_claim {
+        line.claim_open = false;
+    }
     line.qty_settled = line
         .qty_settled
         .checked_add(qty_final)
@@ -565,11 +707,22 @@ fn window_end(order: &Order, receipt: &Receipt) -> Result<u64, Error> {
         .ok_or(Error::Overflow)
 }
 
-/// The first moment the arbiter can no longer rule on a disputed receipt.
+/// The first moment the arbiter can no longer rule: their time runs from the dispute, or for a
+/// claim from the end of the receiver's time to answer.
 fn ruling_end(order: &Order, receipt: &Receipt) -> Result<u64, Error> {
-    receipt
-        .disputed_at
-        .checked_add(order.ruling_window)
+    let from = if receipt.state == ReceiptState::Claimed {
+        window_end(order, receipt)?
+    } else {
+        receipt.disputed_at
+    };
+    from.checked_add(order.ruling_window).ok_or(Error::Overflow)
+}
+
+/// The last moment the supplier can claim a delivery. The buyer can reclaim after it.
+fn claims_until(order: &Order) -> Result<u64, Error> {
+    order
+        .deadline
+        .checked_add(order.dispute_window)
         .ok_or(Error::Overflow)
 }
 
