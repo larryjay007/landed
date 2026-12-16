@@ -12,6 +12,16 @@ pub const MAX_DISPUTE_WINDOW: u64 = 30 * 24 * 60 * 60;
 /// Furthest into the future a deadline can be, in seconds.
 pub const MAX_DEADLINE_AHEAD: u64 = 365 * 24 * 60 * 60;
 
+/// The terms the buyer offers with an order. The supplier agrees to them by accepting it.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Terms {
+    /// Last moment (seconds) a receipt can be recorded; the buyer can reclaim the rest after it.
+    pub deadline: u64,
+    /// Seconds the supplier has to dispute a receipt.
+    pub dispute_window: u64,
+}
+
 /// One line as the buyer writes it when creating an order.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]

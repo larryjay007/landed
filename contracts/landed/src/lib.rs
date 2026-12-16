@@ -69,10 +69,13 @@ impl Landed {
         arbiter: Address,
         token: Address,
         lines: Vec<LineSpec>,
-        deadline: u64,
-        dispute_window: u64,
+        terms: Terms,
     ) -> Result<u64, Error> {
         buyer.require_auth();
+        let Terms {
+            deadline,
+            dispute_window,
+        } = terms;
 
         // The supplier cannot count or judge their own delivery, and the arbiter cannot be
         // anyone with a stake in the count.

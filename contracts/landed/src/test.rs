@@ -2,7 +2,7 @@
 //! and an order for 100 bags of cement at 100 USDC each (10,000 USDC in total).
 
 use crate::events::{OrderAccepted, OrderCancelled, Released};
-use crate::{math, Error, Landed, LandedClient, LineSpec, ReceiptState, Status};
+use crate::{math, Error, Landed, LandedClient, LineSpec, ReceiptState, Status, Terms};
 use proptest::prelude::*;
 use soroban_sdk::{
     testutils::{Address as _, EnvTestConfig, Events as _, Ledger as _},
@@ -91,6 +91,13 @@ impl F {
         }
     }
 
+    fn terms(&self, deadline: u64, dispute_window: u64) -> Terms {
+        Terms {
+            deadline,
+            dispute_window,
+        }
+    }
+
     fn bags(&self) -> Vec<LineSpec> {
         Vec::from_array(&self.env, [self.line("Cement, 50 kg bag", ORDERED, PRICE)])
     }
@@ -103,8 +110,7 @@ impl F {
             &self.arbiter,
             &self.token,
             &lines,
-            &DEADLINE,
-            &WINDOW,
+            &self.terms(DEADLINE, WINDOW),
         )
     }
 
@@ -191,8 +197,7 @@ fn the_roles_must_not_overlap_where_it_matters() {
             arbiter,
             &f.token,
             &f.bags(),
-            &DEADLINE,
-            &WINDOW
+            &f.terms(DEADLINE, WINDOW)
         ))
     };
     assert_eq!(try_roles(s, s, r, a), Error::BadRoles); // buyer is supplier
@@ -213,8 +218,7 @@ fn the_buyer_may_count_their_own_goods() {
         &f.arbiter,
         &f.token,
         &f.bags(),
-        &DEADLINE,
-        &WINDOW,
+        &f.terms(DEADLINE, WINDOW),
     );
     assert_eq!(f.client().get_order(&id).receiver, f.buyer);
 }
@@ -231,8 +235,7 @@ fn bad_lines_are_refused() {
             &f.arbiter,
             &f.token,
             &lines,
-            &DEADLINE,
-            &WINDOW
+            &f.terms(DEADLINE, WINDOW)
         ))
     };
     // no lines
@@ -256,8 +259,7 @@ fn bad_lines_are_refused() {
             &f.arbiter,
             &f.token,
             &twenty,
-            &DEADLINE,
-            &WINDOW
+            &f.terms(DEADLINE, WINDOW)
         ),
         1
     );
@@ -287,8 +289,7 @@ fn bad_lines_are_refused() {
             &f.arbiter,
             &f.token,
             &one(f.line(&longest, 1_000, USDC)),
-            &DEADLINE,
-            &WINDOW
+            &f.terms(DEADLINE, WINDOW)
         )
         .is_ok());
     // worth less than one base unit: 0.001 of a unit at 1 base unit per unit
@@ -307,8 +308,7 @@ fn bad_deadlines_are_refused() {
             &f.arbiter,
             &f.token,
             &f.bags(),
-            &deadline,
-            &WINDOW
+            &f.terms(deadline, WINDOW)
         ))
     };
     assert_eq!(try_deadline(T0 - 1), Error::BadDeadline);
@@ -325,8 +325,7 @@ fn bad_deadlines_are_refused() {
             &f.arbiter,
             &f.token,
             &f.bags(),
-            &(T0 + 1),
-            &WINDOW
+            &f.terms(T0 + 1, WINDOW)
         )
         .is_ok());
     assert!(c
@@ -337,8 +336,7 @@ fn bad_deadlines_are_refused() {
             &f.arbiter,
             &f.token,
             &f.bags(),
-            &(T0 + year),
-            &WINDOW
+            &f.terms(T0 + year, WINDOW)
         )
         .is_ok());
 }
@@ -355,8 +353,7 @@ fn bad_dispute_windows_are_refused() {
             &f.arbiter,
             &f.token,
             &f.bags(),
-            &DEADLINE,
-            &window
+            &f.terms(DEADLINE, window)
         ))
     };
     assert_eq!(try_window(0), Error::BadDisputeWindow);
@@ -370,8 +367,7 @@ fn bad_dispute_windows_are_refused() {
             &f.arbiter,
             &f.token,
             &f.bags(),
-            &DEADLINE,
-            &1
+            &f.terms(DEADLINE, 1)
         )
         .is_ok());
     assert!(c
@@ -382,8 +378,7 @@ fn bad_dispute_windows_are_refused() {
             &f.arbiter,
             &f.token,
             &f.bags(),
-            &DEADLINE,
-            &month
+            &f.terms(DEADLINE, month)
         )
         .is_ok());
 }
