@@ -20,7 +20,8 @@
 //! running total, never per receipt.
 //!
 //! Invariant, true after every call: `paid + refunded + held == funded`, where `held` is what is
-//! still locked in the contract for this order.
+//! still locked for the order. If a payment to the supplier cannot be delivered it still counts
+//! as `paid`, and waits in the contract as `unpaid` until it can be.
 
 #[cfg(test)]
 extern crate std;
@@ -38,8 +39,8 @@ pub use types::*;
 
 use events::{
     ClaimAnswered, ClaimLapsed, DeliveryClaimed, OrderAccepted, OrderCancelled, OrderClosed,
-    OrderCreated, ReceiptDisputed, ReceiptRecorded, ReceiptRuled, ReceiptSettled, Refunded,
-    Released, RulingLapsed,
+    OrderCreated, PaymentWaiting, ReceiptDisputed, ReceiptRecorded, ReceiptRuled, ReceiptSettled,
+    Refunded, Released, RulingLapsed,
 };
 use soroban_sdk::{contract, contractimpl, contracttype, token, Address, BytesN, Env, Vec};
 
@@ -63,7 +64,7 @@ pub struct Landed;
 impl Landed {
     /// The contract's version, so a tool can tell which build it is talking to.
     pub fn version() -> u32 {
-        1
+        2
     }
 
     /// Create an order and lock its full value. Returns the order's id (1, 2, 3, ...).
@@ -180,6 +181,7 @@ impl Landed {
             advance,
             earned: 0,
             paid: 0,
+            unpaid: 0,
             refunded: 0,
             receipt_count: 0,
             claim_count: 0,
@@ -593,6 +595,28 @@ impl Landed {
         Ok(())
     }
 
+    /// Send the supplier any money that is theirs but could not be sent when it was earned.
+    /// Returns the amount, zero if nothing was waiting. Nobody has to sign, because it can only
+    /// go to the order's supplier. If they still cannot receive it, the call fails and the money
+    /// keeps waiting.
+    pub fn withdraw(env: Env, order_id: u64) -> Result<i128, Error> {
+        let mut order = load_order(&env, order_id)?;
+        let amount = order.unpaid;
+        if amount == 0 {
+            return Ok(0);
+        }
+        order.unpaid = 0;
+        save_order(&env, order_id, &order);
+        pay(&env, &order.token, &order.supplier, amount);
+        Released {
+            order_id,
+            amount,
+            paid_total: order.paid,
+        }
+        .publish(&env);
+        Ok(amount)
+    }
+
     /// The order as stored, with its running totals.
     pub fn get_order(env: Env, order_id: u64) -> Result<Order, Error> {
         load_order(&env, order_id)
@@ -663,15 +687,36 @@ fn finalize(
     if closes {
         order.status = Status::Closed;
     }
+
+    // A supplier who cannot receive the token right now (no trustline, or frozen by the issuer)
+    // must not be able to stop the order from finishing: that would lock the buyer's share too.
+    // So a payment that fails is set aside for them instead of failing the call.
+    let sent = owed > 0
+        && matches!(
+            token::Client::new(env, &order.token).try_transfer(
+                &env.current_contract_address(),
+                &order.supplier,
+                &owed,
+            ),
+            Ok(Ok(()))
+        );
+    if owed > 0 && !sent {
+        order.unpaid = order.unpaid.checked_add(owed).ok_or(Error::Overflow)?;
+    }
     save_receipt(env, order_id, number, receipt);
     save_order(env, order_id, order);
 
-    if owed > 0 {
-        pay(env, &order.token, &order.supplier, owed);
+    if sent {
         Released {
             order_id,
             amount: owed,
             paid_total: order.paid,
+        }
+        .publish(env);
+    } else if owed > 0 {
+        PaymentWaiting {
+            order_id,
+            amount: owed,
         }
         .publish(env);
     }

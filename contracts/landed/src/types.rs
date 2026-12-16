@@ -105,8 +105,11 @@ pub struct Order {
     pub advance: i128,
     /// Value of everything that counts so far, over all lines.
     pub earned: i128,
-    /// Total paid to the supplier so far: once accepted, the larger of `advance` and `earned`.
+    /// Total that is the supplier's so far: once accepted, the larger of `advance` and `earned`.
     pub paid: i128,
+    /// The part of `paid` that could not be sent because the supplier's address could not receive
+    /// the token at the time. It waits here until `withdraw` sends it.
+    pub unpaid: i128,
     /// Total returned to the buyer so far.
     pub refunded: i128,
     /// Receipts and claims so far. They share one numbering.

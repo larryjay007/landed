@@ -122,6 +122,14 @@ pub struct Released {
     pub paid_total: i128,
 }
 
+/// Money that is the supplier's but could not be sent to them yet. `withdraw` sends it.
+#[contractevent]
+pub struct PaymentWaiting {
+    #[topic]
+    pub order_id: u64,
+    pub amount: i128,
+}
+
 /// Money returned to the buyer.
 #[contractevent]
 pub struct Refunded {

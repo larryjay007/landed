@@ -2,12 +2,13 @@
 //! and an order for 100 bags of cement at 100 USDC each (10,000 USDC in total).
 
 use crate::events::{
-    ClaimLapsed, DeliveryClaimed, OrderAccepted, OrderCancelled, Released, RulingLapsed,
+    ClaimLapsed, DeliveryClaimed, OrderAccepted, OrderCancelled, PaymentWaiting, Released,
+    RulingLapsed,
 };
 use crate::{math, Error, Landed, LandedClient, LineSpec, ReceiptState, Status, Terms};
 use proptest::prelude::*;
 use soroban_sdk::{
-    testutils::{Address as _, EnvTestConfig, Events as _, Ledger as _},
+    testutils::{Address as _, EnvTestConfig, Events as _, IssuerFlags, Ledger as _},
     token, Address, BytesN, Env, Event, String, Vec,
 };
 
@@ -59,7 +60,10 @@ impl F {
         env.ledger().set_timestamp(T0);
         let id = env.register(Landed, ());
         let admin = Address::generate(&env);
-        let token = env.register_stellar_asset_contract_v2(admin).address();
+        let asset = env.register_stellar_asset_contract_v2(admin);
+        // As with real USDC, the issuer can stop an address from receiving the token.
+        asset.issuer().set_flag(IssuerFlags::RevocableFlag);
+        let token = asset.address();
         let buyer = Address::generate(&env);
         token::StellarAssetClient::new(&env, &token).mint(&buyer, &START);
         F {
@@ -184,6 +188,11 @@ impl F {
     /// The supplier claims a delivery on the bags line.
     fn claim(&self, id: u64, qty: i128) -> u32 {
         self.client().claim_delivery(&id, &0, &qty, &None)
+    }
+
+    /// Allow or stop `who` from receiving the token.
+    fn can_receive(&self, who: &Address, allowed: bool) {
+        token::StellarAssetClient::new(&self.env, &self.token).set_authorized(who, &allowed);
     }
 
     /// True if `who` was asked to authorise the last call.
@@ -1492,6 +1501,80 @@ fn reclaiming_needs_an_accepted_order() {
     assert_eq!(err!(f.client().try_reclaim(&id)), Error::WrongStatus);
 }
 
+// --- a supplier who cannot be paid right now -----------------------------------------------
+
+#[test]
+fn a_supplier_who_cannot_receive_money_cannot_lock_the_buyers_money() {
+    let f = F::new();
+    let id = f.accepted();
+    let n = f.receipt(id, 92_000);
+    f.can_receive(&f.supplier, false);
+    f.at(T0 + WINDOW);
+    f.client().settle_receipt(&id, &n);
+    f.at(RECLAIM);
+    f.client().reclaim(&id);
+    assert_eq!(f.bal(&f.buyer), START - 92 * PRICE);
+}
+
+#[test]
+fn money_that_cannot_be_sent_waits_for_the_supplier() {
+    let f = F::new();
+    let id = f.accepted();
+    let n = f.receipt(id, 92_000);
+    f.can_receive(&f.supplier, false);
+    f.at(T0 + WINDOW);
+    f.client().settle_receipt(&id, &n);
+    let events = f.env.events().all().filter_by_contract(&f.id);
+    let waiting = PaymentWaiting {
+        order_id: id,
+        amount: 92 * PRICE,
+    }
+    .to_xdr(&f.env, &f.id);
+    assert!(events.events().contains(&waiting));
+    let o = f.client().get_order(&id);
+    assert_eq!((o.paid, o.unpaid), (92 * PRICE, 92 * PRICE));
+    assert_eq!(f.bal(&f.supplier), 0);
+
+    // the buyer takes back their 8 and cannot touch the supplier's 92
+    f.at(RECLAIM);
+    f.client().reclaim(&id);
+    assert_eq!(f.bal(&f.buyer), START - 92 * PRICE);
+    assert_eq!(f.bal(&f.id), 92 * PRICE);
+
+    // while the supplier still cannot receive, a withdrawal fails and nothing is lost
+    assert!(f.client().try_withdraw(&id).is_err());
+    assert_eq!(f.client().get_order(&id).unpaid, 92 * PRICE);
+
+    // once they can, anyone can send it to them, even after the order has closed
+    f.can_receive(&f.supplier, true);
+    assert_eq!(f.client().withdraw(&id), 92 * PRICE);
+    assert!(!f.authed(&f.buyer));
+    assert!(!f.authed(&f.receiver));
+    assert!(!f.authed(&f.arbiter));
+    assert_eq!(f.bal(&f.supplier), 92 * PRICE);
+    assert_eq!(f.bal(&f.id), 0);
+    assert_eq!(f.client().get_order(&id).unpaid, 0);
+
+    // and only once
+    assert_eq!(f.client().withdraw(&id), 0);
+    assert_eq!(f.bal(&f.supplier), 92 * PRICE);
+}
+
+#[test]
+fn several_payments_that_cannot_be_sent_add_up() {
+    let f = F::new();
+    let id = f.accepted();
+    f.can_receive(&f.supplier, false);
+    let first = f.receipt(id, 60_000);
+    f.settle_now(id, first);
+    let second = f.receipt(id, 40_000);
+    f.settle_now(id, second);
+    let o = f.client().get_order(&id);
+    assert_eq!((o.paid, o.unpaid, o.status), (TOTAL, TOTAL, Status::Closed));
+    f.can_receive(&f.supplier, true);
+    assert_eq!(f.client().withdraw(&id), TOTAL);
+}
+
 // --- the five scenarios --------------------------------------------------------------------
 
 #[test]
@@ -1687,7 +1770,7 @@ fn the_contract_publishes_events_for_what_happens() {
 #[test]
 fn reports_its_version() {
     let f = F::new();
-    assert_eq!(f.client().version(), 1);
+    assert_eq!(f.client().version(), 2);
 }
 
 // --- property test -------------------------------------------------------------------------
