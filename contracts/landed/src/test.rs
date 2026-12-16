@@ -507,7 +507,10 @@ fn unknown_orders_and_receipts_are_reported() {
         err!(f.client().try_get_receipt(&id, &0)),
         Error::NoSuchReceipt
     );
-    assert_eq!(err!(f.client().try_dispute(&id, &0)), Error::NoSuchReceipt);
+    assert_eq!(
+        err!(f.client().try_dispute(&id, &0, &f.supplier)),
+        Error::NoSuchReceipt
+    );
     assert_eq!(
         err!(f.client().try_settle_receipt(&id, &0)),
         Error::NoSuchReceipt
@@ -810,11 +813,11 @@ fn the_supplier_can_dispute_only_while_the_window_is_open() {
     let n = f.receipt(id, 90_000);
     f.at(T0 + WINDOW); // the window has just ended
     assert_eq!(
-        err!(f.client().try_dispute(&id, &n)),
+        err!(f.client().try_dispute(&id, &n, &f.supplier)),
         Error::DisputeWindowClosed
     );
     f.at(T0 + WINDOW - 1); // the last moment it is open
-    f.client().dispute(&id, &n);
+    f.client().dispute(&id, &n, &f.supplier);
     assert!(f.authed(&f.supplier));
     assert!(!f.authed(&f.buyer));
     assert!(!f.authed(&f.receiver));
@@ -825,10 +828,61 @@ fn the_supplier_can_dispute_only_while_the_window_is_open() {
     );
     // a disputed receipt cannot be disputed again
     assert_eq!(
-        err!(f.client().try_dispute(&id, &n)),
+        err!(f.client().try_dispute(&id, &n, &f.supplier)),
         Error::WrongReceiptState
     );
     assert_eq!(f.bal(&f.supplier), 0);
+}
+
+#[test]
+fn the_buyer_can_dispute_a_count_that_is_too_high() {
+    let f = F::new();
+    let id = f.accepted();
+    let n = f.receipt(id, 100_000); // the store keeper typed 100 when 80 arrived
+    f.client().dispute(&id, &n, &f.buyer);
+    assert!(f.authed(&f.buyer));
+    assert!(!f.authed(&f.supplier));
+    assert!(!f.authed(&f.receiver));
+    assert!(!f.authed(&f.arbiter));
+    // waiting out the supplier's window no longer pays it
+    f.at(T0 + WINDOW);
+    assert_eq!(
+        err!(f.client().try_settle_receipt(&id, &n)),
+        Error::RulingWindowOpen
+    );
+    assert_eq!(f.bal(&f.supplier), 0);
+    f.client().rule(&id, &n, &80_000);
+    assert_eq!(f.bal(&f.supplier), 80 * PRICE);
+    f.at(DEADLINE + WINDOW + 1);
+    f.client().reclaim(&id);
+    assert_eq!(f.bal(&f.buyer), START - 80 * PRICE);
+    assert_eq!(f.bal(&f.id), 0);
+}
+
+#[test]
+fn the_buyer_has_the_same_time_to_dispute_as_the_supplier() {
+    let f = F::new();
+    let id = f.accepted();
+    let n = f.receipt(id, 100_000);
+    f.at(T0 + WINDOW);
+    assert_eq!(
+        err!(f.client().try_dispute(&id, &n, &f.buyer)),
+        Error::DisputeWindowClosed
+    );
+    f.at(T0 + WINDOW - 1);
+    assert!(f.client().try_dispute(&id, &n, &f.buyer).is_ok());
+}
+
+#[test]
+fn nobody_else_can_dispute_a_count() {
+    let f = F::new();
+    let id = f.accepted();
+    let n = f.receipt(id, 100_000);
+    let stranger = Address::generate(&f.env);
+    for who in [&f.receiver, &f.arbiter, &stranger] {
+        assert_eq!(err!(f.client().try_dispute(&id, &n, who)), Error::NotAParty);
+    }
+    assert_eq!(f.client().get_receipt(&id, &n).state, ReceiptState::Pending);
 }
 
 #[test]
@@ -836,7 +890,7 @@ fn the_arbiter_sets_the_quantity_and_the_supplier_is_paid_for_it() {
     let f = F::new();
     let id = f.accepted();
     let n = f.receipt(id, 90_000);
-    f.client().dispute(&id, &n);
+    f.client().dispute(&id, &n, &f.supplier);
     f.client().rule(&id, &n, &95_000);
     assert!(f.authed(&f.arbiter));
     assert!(!f.authed(&f.buyer));
@@ -859,7 +913,7 @@ fn a_ruling_can_be_zero_and_then_pays_nothing() {
     let f = F::new();
     let id = f.accepted();
     let n = f.receipt(id, 90_000);
-    f.client().dispute(&id, &n);
+    f.client().dispute(&id, &n, &f.supplier);
     f.client().rule(&id, &n, &0);
     assert_eq!(f.bal(&f.supplier), 0);
     let o = f.client().get_order(&id);
@@ -872,7 +926,7 @@ fn a_ruling_cannot_make_the_supplier_overpaid() {
     let f = F::new();
     let id = f.accepted();
     let n = f.receipt(id, 90_000);
-    f.client().dispute(&id, &n);
+    f.client().dispute(&id, &n, &f.supplier);
     f.client().rule(&id, &n, &150_000); // far above what was ordered
     assert_eq!(f.bal(&f.supplier), TOTAL); // capped at the ordered value
     assert_eq!(f.client().get_order(&id).status, Status::Closed);
@@ -887,7 +941,7 @@ fn only_a_disputed_receipt_can_be_ruled_on() {
         err!(f.client().try_rule(&id, &n, &95_000)),
         Error::WrongReceiptState
     );
-    f.client().dispute(&id, &n);
+    f.client().dispute(&id, &n, &f.supplier);
     assert_eq!(err!(f.client().try_rule(&id, &n, &-1)), Error::BadQuantity);
     assert_eq!(
         err!(f.client().try_rule(&id, &n, &(math::MAX_QTY + 1))),
@@ -899,7 +953,10 @@ fn only_a_disputed_receipt_can_be_ruled_on() {
 fn disputes_rulings_and_settlement_need_an_accepted_order() {
     let f = F::new();
     let id = f.create();
-    assert_eq!(err!(f.client().try_dispute(&id, &0)), Error::WrongStatus);
+    assert_eq!(
+        err!(f.client().try_dispute(&id, &0, &f.supplier)),
+        Error::WrongStatus
+    );
     assert_eq!(
         err!(f.client().try_settle_receipt(&id, &0)),
         Error::WrongStatus
@@ -931,7 +988,7 @@ fn a_dispute_records_when_it_was_raised() {
     let n = f.receipt(id, 90_000);
     assert_eq!(f.client().get_receipt(&id, &n).disputed_at, 0);
     f.at(T0 + 40);
-    f.client().dispute(&id, &n);
+    f.client().dispute(&id, &n, &f.supplier);
     assert_eq!(f.client().get_receipt(&id, &n).disputed_at, T0 + 40);
 }
 
@@ -942,8 +999,8 @@ fn the_arbiter_can_rule_until_their_time_is_up_and_not_after() {
     let in_time = f.receipt(id, 40_000);
     let too_late = f.receipt(id, 50_000);
     f.at(T0 + 40);
-    f.client().dispute(&id, &in_time);
-    f.client().dispute(&id, &too_late);
+    f.client().dispute(&id, &in_time, &f.supplier);
+    f.client().dispute(&id, &too_late, &f.supplier);
     f.at(T0 + 40 + RULING - 1); // the last moment
     f.client().rule(&id, &in_time, &45_000);
     f.at(T0 + 40 + RULING);
@@ -960,7 +1017,7 @@ fn if_the_arbiter_says_nothing_the_receivers_count_stands() {
     let id = f.accepted();
     let n = f.receipt(id, 90_000);
     f.at(T0 + 40);
-    f.client().dispute(&id, &n);
+    f.client().dispute(&id, &n, &f.supplier);
     // long after the dispute window, but the arbiter still has time
     f.at(T0 + 40 + RULING - 1);
     assert_eq!(
@@ -993,7 +1050,7 @@ fn ending_a_silent_dispute_needs_nobody_to_sign() {
     let f = F::new();
     let id = f.accepted();
     let n = f.receipt(id, 90_000);
-    f.client().dispute(&id, &n);
+    f.client().dispute(&id, &n, &f.supplier);
     f.at(T0 + RULING);
     f.client().settle_receipt(&id, &n);
     assert!(!f.authed(&f.buyer));
@@ -1011,7 +1068,7 @@ fn every_order_can_be_finished_by_a_known_time() {
     f.at(DEADLINE); // the latest possible receipt
     let n = f.receipt(id, 30_000);
     f.at(DEADLINE + WINDOW - 1); // disputed at the latest possible moment
-    f.client().dispute(&id, &n);
+    f.client().dispute(&id, &n, &f.supplier);
     // nobody else ever does anything again
     f.at(DEADLINE + WINDOW + RULING);
     f.client().settle_receipt(&id, &n);
@@ -1068,7 +1125,7 @@ fn reclaiming_is_blocked_while_a_receipt_is_open_or_disputed() {
     // a second receipt that is disputed
     f.at(DEADLINE);
     let m = f.receipt(id, 5_000);
-    f.client().dispute(&id, &m);
+    f.client().dispute(&id, &m, &f.supplier);
     f.at(DEADLINE + 1);
     assert_eq!(err!(f.client().try_reclaim(&id)), Error::ReceiptsOpen);
     f.client().rule(&id, &m, &5_000);
@@ -1138,7 +1195,7 @@ fn scenario_d_the_supplier_disputes_and_the_arbiter_decides() {
     let f = F::new();
     let id = f.accepted();
     let n = f.receipt(id, 90_000);
-    f.client().dispute(&id, &n);
+    f.client().dispute(&id, &n, &f.supplier);
     f.client().rule(&id, &n, &95_000);
     assert_eq!(f.bal(&f.supplier), 95 * PRICE);
     f.at(DEADLINE + 1);
@@ -1323,7 +1380,7 @@ proptest! {
             let number = c.record_receipt(&id, line, qty, &None);
             prop_assert_eq!(number as usize, i);
             if *disputed {
-                c.dispute(&id, &number);
+                c.dispute(&id, &number, &f.supplier);
                 c.rule(&id, &number, ruling);
                 finals[*line as usize] += ruling;
             } else {

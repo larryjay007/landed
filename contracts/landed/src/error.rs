@@ -53,4 +53,6 @@ pub enum Error {
     RulingWindowOpen = 23,
     /// The arbiter's time to rule on this dispute is over; the receiver's count stands.
     RulingWindowClosed = 24,
+    /// Only the order's buyer or its supplier can dispute a count.
+    NotAParty = 25,
 }

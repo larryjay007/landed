@@ -3,8 +3,8 @@
 //!
 //! The buyer locks the full value of an order. A named receiver records the quantity that arrives
 //! on each line. The supplier is paid for what was counted, at the agreed unit price, and the
-//! rest goes back to the buyer after the deadline. If the supplier disagrees with a count, an
-//! arbiter sets the quantity; the arbiter never splits money, and if the arbiter does not answer
+//! rest goes back to the buyer after the deadline. If the buyer or the supplier disagrees with a
+//! count, an arbiter sets the quantity; the arbiter never splits money, and if the arbiter does not answer
 //! in the agreed time the receiver's count stands.
 //!
 //! An order can offer the supplier an advance, paid when they accept. Deliveries pay the advance
@@ -304,11 +304,16 @@ impl Landed {
         Ok(number)
     }
 
-    /// The supplier disagrees with a count. Only possible while the dispute window is open, that
-    /// is strictly before `recorded_at + dispute_window`. The arbiter then decides.
-    pub fn dispute(env: Env, order_id: u64, receipt: u32) -> Result<(), Error> {
+    /// The buyer or the supplier disagrees with a count (`by` says which, and signs): the supplier
+    /// because it is too low, the buyer because it is too high. Only possible while the dispute
+    /// window is open, that is strictly before `recorded_at + dispute_window`. The arbiter then
+    /// decides.
+    pub fn dispute(env: Env, order_id: u64, receipt: u32, by: Address) -> Result<(), Error> {
         let order = load_order(&env, order_id)?;
-        order.supplier.require_auth();
+        if by != order.supplier && by != order.buyer {
+            return Err(Error::NotAParty);
+        }
+        by.require_auth();
         if order.status != Status::Accepted {
             return Err(Error::WrongStatus);
         }
@@ -323,7 +328,12 @@ impl Landed {
         r.state = ReceiptState::Disputed;
         r.disputed_at = now;
         save_receipt(&env, order_id, receipt, &r);
-        ReceiptDisputed { order_id, receipt }.publish(&env);
+        ReceiptDisputed {
+            order_id,
+            receipt,
+            by,
+        }
+        .publish(&env);
         Ok(())
     }
 

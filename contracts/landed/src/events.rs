@@ -46,6 +46,8 @@ pub struct ReceiptDisputed {
     pub order_id: u64,
     #[topic]
     pub receipt: u32,
+    /// The buyer or the supplier, whichever raised it.
+    pub by: Address,
 }
 
 /// A receipt became final without a dispute, because the supplier's window ended.
