@@ -86,14 +86,14 @@ MUTATIONS = [
     (
         "lib.rs",
         "the dispute window closes one second late",
-        "env.ledger().timestamp() >= window_end(&order, &r)?",
-        "env.ledger().timestamp() > window_end(&order, &r)?",
+        "now >= window_end(&order, &r)?",
+        "now > window_end(&order, &r)?",
     ),
     (
         "lib.rs",
         "settling is allowed while the window is still open",
-        "env.ledger().timestamp() < window_end(&order, &r)?",
-        "env.ledger().timestamp() <= window_end(&order, &r)?",
+        "now < window_end(&order, &r)?",
+        "now <= window_end(&order, &r)?",
     ),
     (
         "lib.rs",
@@ -109,9 +109,9 @@ MUTATIONS = [
     ),
     (
         "lib.rs",
-        "accepting is refused on the deadline itself",
-        "if env.ledger().timestamp() > order.deadline {",
-        "if env.ledger().timestamp() >= order.deadline {",
+        "accepting is refused on the accept-by second itself",
+        "if env.ledger().timestamp() > order.accept_by {",
+        "if env.ledger().timestamp() >= order.accept_by {",
     ),
     (
         "lib.rs",
@@ -171,6 +171,74 @@ MUTATIONS = [
         "lib.rs",
         "a line worth nothing is accepted",
         "if value == 0 {",
+        "if false {",
+    ),
+    # --- the advance ---
+    (
+        "math.rs",
+        "the advance rounds up instead of down",
+        ".map(|v| v / 10_000)",
+        ".map(|v| (v + 9_999) / 10_000)",
+    ),
+    (
+        "lib.rs",
+        "deliveries do not pay off the advance",
+        "math::owed_now(order.earned.max(order.paid), order.paid)",
+        "math::owed_now(order.paid + newly, order.paid)",
+    ),
+    (
+        "lib.rs",
+        "the advance is not recorded as paid",
+        "order.paid = order.advance;",
+        "order.paid = 0;",
+    ),
+    (
+        "lib.rs",
+        "an advance above half the order is accepted",
+        "if advance_bps > MAX_ADVANCE_BPS {",
+        "if false {",
+    ),
+    (
+        "lib.rs",
+        "the accept-by time is not enforced",
+        "if env.ledger().timestamp() > order.accept_by {",
+        "if false {",
+    ),
+    (
+        "lib.rs",
+        "an accept-by time after the deadline is accepted",
+        "accept_by <= now || accept_by > deadline",
+        "accept_by <= now",
+    ),
+    # --- the arbiter's time limit ---
+    (
+        "lib.rs",
+        "the arbiter can rule after their time is up",
+        "if env.ledger().timestamp() >= ruling_end(&order, &r)? {",
+        "if false {",
+    ),
+    (
+        "lib.rs",
+        "the arbiter's time ends one second late",
+        "env.ledger().timestamp() >= ruling_end(&order, &r)?",
+        "env.ledger().timestamp() > ruling_end(&order, &r)?",
+    ),
+    (
+        "lib.rs",
+        "a dispute can be settled before the arbiter's time is up",
+        "if now < ruling_end(&order, &r)? {",
+        "if false {",
+    ),
+    (
+        "lib.rs",
+        "a dispute does not record when it was raised",
+        "        r.disputed_at = now;\n",
+        "",
+    ),
+    (
+        "lib.rs",
+        "any ruling window is accepted",
+        "if !(MIN_RULING_WINDOW..=MAX_RULING_WINDOW).contains(&ruling_window) {",
         "if false {",
     ),
     (
