@@ -1575,6 +1575,86 @@ fn several_payments_that_cannot_be_sent_add_up() {
     assert_eq!(f.client().withdraw(&id), TOTAL);
 }
 
+/// A token that would accept any transfer, but can say beforehand that an address should not be
+/// paid. It lets these tests tell "asked first" apart from "tried and failed". On the network the
+/// difference matters: a transfer that fails half way makes the whole transaction run out of the
+/// write bytes that simulation budgeted for it.
+mod picky {
+    use soroban_sdk::{contract, contractimpl, symbol_short, Address, Env};
+
+    pub const FINE: u32 = 0;
+    pub const CANNOT_HOLD: u32 = 1;
+    pub const FROZEN: u32 = 2;
+
+    #[contract]
+    pub struct PickyToken;
+
+    #[contractimpl]
+    impl PickyToken {
+        pub fn refuse(env: Env, who: Address, how: u32) {
+            env.storage().instance().set(&who, &how);
+        }
+
+        pub fn balance(env: Env, id: Address) -> i128 {
+            if env.storage().instance().get(&id).unwrap_or(FINE) == CANNOT_HOLD {
+                panic!("trustline entry is missing");
+            }
+            0
+        }
+
+        pub fn authorized(env: Env, id: Address) -> bool {
+            env.storage().instance().get(&id).unwrap_or(FINE) != FROZEN
+        }
+
+        pub fn transfer(env: Env, _from: Address, to: Address, amount: i128) {
+            let key = (symbol_short!("got"), to);
+            let before: i128 = env.storage().instance().get(&key).unwrap_or(0);
+            env.storage().instance().set(&key, &(before + amount));
+        }
+
+        pub fn received(env: Env, id: Address) -> i128 {
+            env.storage()
+                .instance()
+                .get(&(symbol_short!("got"), id))
+                .unwrap_or(0)
+        }
+    }
+}
+
+/// Settle 92 bags when the token says `how` about the supplier. Returns (sent, left waiting).
+fn settle_with_a_picky_token(how: u32) -> (i128, i128) {
+    let mut f = F::new();
+    f.token = f.env.register(picky::PickyToken, ());
+    let token = picky::PickyTokenClient::new(&f.env, &f.token);
+    let id = f.accepted();
+    let n = f.receipt(id, 92_000);
+    token.refuse(&f.supplier, &how);
+    f.at(T0 + WINDOW);
+    f.client().settle_receipt(&id, &n);
+    (
+        token.received(&f.supplier),
+        f.client().get_order(&id).unpaid,
+    )
+}
+
+#[test]
+fn a_payment_is_sent_when_the_token_has_no_objection() {
+    assert_eq!(settle_with_a_picky_token(picky::FINE), (92 * PRICE, 0));
+}
+
+#[test]
+fn a_payment_is_not_attempted_to_an_address_that_cannot_hold_the_token() {
+    assert_eq!(
+        settle_with_a_picky_token(picky::CANNOT_HOLD),
+        (0, 92 * PRICE)
+    );
+}
+
+#[test]
+fn a_payment_is_not_attempted_to_an_address_the_issuer_has_frozen() {
+    assert_eq!(settle_with_a_picky_token(picky::FROZEN), (0, 92 * PRICE));
+}
+
 // --- the five scenarios --------------------------------------------------------------------
 
 #[test]

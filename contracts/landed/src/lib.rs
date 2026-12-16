@@ -692,6 +692,7 @@ fn finalize(
     // must not be able to stop the order from finishing: that would lock the buyer's share too.
     // So a payment that fails is set aside for them instead of failing the call.
     let sent = owed > 0
+        && can_receive(env, &order.token, &order.supplier)
         && matches!(
             token::Client::new(env, &order.token).try_transfer(
                 &env.current_contract_address(),
@@ -761,6 +762,23 @@ fn ruling_end(order: &Order, receipt: &Receipt) -> Result<u64, Error> {
         receipt.disputed_at
     };
     from.checked_add(order.ruling_window).ok_or(Error::Overflow)
+}
+
+/// Whether a payment to `to` looks deliverable, asked with read-only calls before trying it.
+///
+/// Trying and catching the failure is not enough on the network. A Stellar asset debits the sender
+/// before it finds that the receiver cannot be credited. Simulation does not count that rolled-back
+/// write, execution does, and the transaction runs out of the write bytes it was given.
+fn can_receive(env: &Env, token: &Address, to: &Address) -> bool {
+    // Fails for an account with no trustline for the asset.
+    if !matches!(token::Client::new(env, token).try_balance(to), Ok(Ok(_))) {
+        return false;
+    }
+    // False for an address the issuer has frozen. A token without this function has no such state.
+    !matches!(
+        token::StellarAssetClient::new(env, token).try_authorized(to),
+        Ok(Ok(false))
+    )
 }
 
 /// The last moment the supplier can claim a delivery. The buyer can reclaim after it.
