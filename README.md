@@ -21,16 +21,23 @@ Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hac
 2. **The supplier accepts** before the accept-by time, and is paid the advance if there is one. Until then the buyer
    can cancel and take everything back.
 3. **The receiver counts what arrives**, in as many loads as it takes.
-4. **The supplier can dispute a count** within an agreed window. If they don't, anyone can settle it and the supplier
-   is paid. Deliveries pay off the advance first, so the supplier's total is the larger of the advance and the value
-   of what arrived, and never more than the order.
+4. **Either side can dispute a count** within an agreed window: the supplier if it is too low, the buyer if it is too
+   high. If neither does, anyone can settle it and the supplier is paid. Deliveries pay off the advance first, so the
+   supplier's total is the larger of the advance and the value of what arrived, and never more than the order.
 5. **If there is a dispute, the arbiter sets the quantity.** They never split money. If they say nothing within the
    agreed time, the receiver's count stands, so a silent arbiter cannot lock anyone's money forever.
-6. **After the deadline the buyer takes back the rest.**
+6. **If goods arrive and nobody records them, the supplier claims the delivery.** The receiver has a window to answer
+   with their count. If they don't, the arbiter decides. If the arbiter doesn't either, nothing is paid: nobody is
+   paid on their own word.
+7. **The buyer takes back the rest** once the deadline has passed, plus one more window for the supplier to claim a
+   late delivery.
+
+If the supplier cannot receive the token at the moment they are paid (no trustline, or frozen by the issuer), their
+money waits for them in the contract and anyone can send it on later. It never holds up the buyer's share.
 
 ## See it on testnet
 
-These six orders ran as real transactions on Stellar testnet on 16 December 2026. Each is for 100 panels at
+These ten orders ran as real transactions on Stellar testnet on 16 December 2026. Each is for 100 panels at
 100 TUSDC (a test token), with synthetic data.
 
 | | What happened | Supplier received | Buyer got back |
@@ -41,6 +48,10 @@ These six orders ran as real transactions on Stellar testnet on 16 December 2026
 | D | 90 counted, supplier disputes, arbiter says 95 | 9,500 | 500 |
 | E | 105 arrive, 5 more than ordered | 10,000 | 0 |
 | F | 90 counted, supplier disputes, arbiter never answers | 9,000 | 1,000 |
+| G | 100 typed in, only 80 came, buyer disputes, arbiter says 80 | 8,000 | 2,000 |
+| H | 100 arrive, receiver records nothing, supplier claims, arbiter confirms | 10,000 | 0 |
+| I | Nothing came, supplier claims 100 anyway, nobody confirms | 0 | 10,000 |
+| J | 92 arrive, supplier has no trustline that day and collects later | 9,200 | 800 |
 
 Every step of each one, with its transaction hash, is in
 [deployments/scenarios.json](deployments/scenarios.json). Put a hash after
@@ -48,9 +59,9 @@ Every step of each one, with its transaction hash, is in
 
 | Contract | Testnet address |
 |---|---|
-| Landed | [`CAJKXHSCHBUQ26C4YBACESZPMHN7EKG6AGTJO277YNEMZZA77KFSHHDX`](https://stellar.expert/explorer/testnet/contract/CAJKXHSCHBUQ26C4YBACESZPMHN7EKG6AGTJO277YNEMZZA77KFSHHDX) |
-| TUSDC, the test token (not USDC, not Circle's) | [`CC24YX37OG2BWORVYPSOJTSSQ6Z3LHNB3F2B5URROSLTM6SAY42CHZEP`](https://stellar.expert/explorer/testnet/contract/CC24YX37OG2BWORVYPSOJTSSQ6Z3LHNB3F2B5URROSLTM6SAY42CHZEP) |
-| Faucet for the test token | [`CCRXNJI5JYDCRG56B7XRQIQKBK5ZK6F74M7XTS2UQHK4ODIYGHRYVJE2`](https://stellar.expert/explorer/testnet/contract/CCRXNJI5JYDCRG56B7XRQIQKBK5ZK6F74M7XTS2UQHK4ODIYGHRYVJE2) |
+| Landed | [`CDGOYZIZ6CV72TPQ67I2OOSQ4KIXQMXXL6AY7VWI2KUXF2OAUTZ7BEXT`](https://stellar.expert/explorer/testnet/contract/CDGOYZIZ6CV72TPQ67I2OOSQ4KIXQMXXL6AY7VWI2KUXF2OAUTZ7BEXT) |
+| TUSDC, the test token (not USDC, not Circle's) | [`CBJ6GYFTVJ6QEGPYSSDMUF56GZJSJVUOPWNRM6BLF3YZHU6T6RAQXSXI`](https://stellar.expert/explorer/testnet/contract/CBJ6GYFTVJ6QEGPYSSDMUF56GZJSJVUOPWNRM6BLF3YZHU6T6RAQXSXI) |
+| Faucet for the test token | [`CCVLZVAXRVWQOSCK625URKORXIUQ3K6AOWQH44WTXT6VVA3CS2D3BFBU`](https://stellar.expert/explorer/testnet/contract/CCVLZVAXRVWQOSCK625URKORXIUQ3K6AOWQH44WTXT6VVA3CS2D3BFBU) |
 
 ## Run it
 
@@ -63,7 +74,7 @@ cargo test --workspace
 They cover every scenario above, who must sign each call, the exact second each time limit starts and ends, and a
 property test that money is conserved over random sequences of deliveries, disputes and rulings.
 
-**The six scenarios, yourself, on testnet** (Node 22 or newer, about ten minutes, no keys or setup):
+**The ten scenarios, yourself, on testnet** (Node 22 or newer, about twenty minutes, no keys or setup):
 
 ```sh
 cd scripts/scenarios
@@ -71,7 +82,7 @@ npm install
 npm run scenarios
 ```
 
-It makes fresh accounts, runs all six, checks every balance against the chain and rewrites
+It makes fresh accounts, runs all ten, checks every balance against the chain and rewrites
 `deployments/scenarios.json` with your transactions.
 
 **Your own deployment** (stellar-cli 30): `bash scripts/deploy-testnet.sh`
@@ -81,10 +92,9 @@ It makes fresh accounts, runs all six, checks every balance against the chain an
 - **The contract cannot see the goods.** It enforces what the receiver records. Choose a receiver both sides trust,
   such as a clearing agent or an inspection company. If the buyer is their own receiver, the supplier is trusting
   the buyer's count.
-- **Only the supplier can dispute a count.** If a receiver records more than arrived, the buyer has no way to object
-  inside the contract today.
-- **A receiver who records nothing** leaves the supplier unpaid, and the buyer can reclaim the money after the
-  deadline. There is no way yet for a supplier to claim a delivery the receiver ignores.
+- **Someone has to be watching.** A wrong count stands if neither side disputes it in time, and a real delivery is
+  not paid if the receiver and the arbiter both ignore the supplier's claim. Choose windows long enough for people
+  to notice and answer: days, on a real order. The scenarios above use one minute so they finish.
 - **An advance is at risk.** A supplier who accepts and never ships keeps it. That is the most a buyer can lose this
   way, and it is the buyer who chooses the size.
 - **The arbiter is trusted** to rule fairly when they do rule.
