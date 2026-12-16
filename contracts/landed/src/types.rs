@@ -9,6 +9,9 @@ pub const MAX_RECEIPTS: u32 = 40;
 /// Shortest and longest time the supplier has to dispute a receipt, in seconds.
 pub const MIN_DISPUTE_WINDOW: u64 = 1;
 pub const MAX_DISPUTE_WINDOW: u64 = 30 * 24 * 60 * 60;
+/// Shortest and longest time the arbiter has to rule on a dispute, in seconds.
+pub const MIN_RULING_WINDOW: u64 = 1;
+pub const MAX_RULING_WINDOW: u64 = 30 * 24 * 60 * 60;
 /// Largest advance an order can offer, in basis points: half the order.
 pub const MAX_ADVANCE_BPS: u32 = 5_000;
 /// Furthest into the future a deadline can be, in seconds.
@@ -25,6 +28,9 @@ pub struct Terms {
     pub accept_by: u64,
     /// Seconds the supplier has to dispute a receipt.
     pub dispute_window: u64,
+    /// Seconds the arbiter has to rule on a dispute, counted from when it was raised. If the
+    /// arbiter says nothing in that time, the receiver's count stands.
+    pub ruling_window: u64,
     /// Share of the order paid to the supplier when they accept, in basis points (3000 is 30%).
     pub advance_bps: u32,
 }
@@ -84,6 +90,8 @@ pub struct Order {
     pub accept_by: u64,
     /// Seconds the supplier has to dispute a receipt.
     pub dispute_window: u64,
+    /// Seconds the arbiter has to rule on a dispute.
+    pub ruling_window: u64,
     pub status: Status,
     /// Total locked when the order was created.
     pub funded: i128,
@@ -122,5 +130,7 @@ pub struct Receipt {
     /// Optional fingerprint (for example a photo's SHA-256). The file itself stays off-chain.
     pub evidence: Option<BytesN<32>>,
     pub recorded_at: u64,
+    /// When the supplier disputed it. Zero if they never did.
+    pub disputed_at: u64,
     pub state: ReceiptState,
 }

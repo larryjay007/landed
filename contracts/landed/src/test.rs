@@ -1,7 +1,7 @@
 //! Tests for the contract. The fixture is a buyer, supplier, receiver and arbiter, a test token,
 //! and an order for 100 bags of cement at 100 USDC each (10,000 USDC in total).
 
-use crate::events::{OrderAccepted, OrderCancelled, Released};
+use crate::events::{OrderAccepted, OrderCancelled, Released, RulingLapsed};
 use crate::{math, Error, Landed, LandedClient, LineSpec, ReceiptState, Status, Terms};
 use proptest::prelude::*;
 use soroban_sdk::{
@@ -22,6 +22,7 @@ const START: i128 = 1_000_000 * USDC;
 const T0: u64 = 1_000_000;
 const DEADLINE: u64 = T0 + 10_000;
 const WINDOW: u64 = 100;
+const RULING: u64 = 300;
 
 /// Run a call that must fail with a contract error and give back that error.
 macro_rules! err {
@@ -96,6 +97,7 @@ impl F {
             deadline,
             accept_by: deadline,
             dispute_window,
+            ruling_window: RULING,
             advance_bps: 0,
         }
     }
@@ -821,12 +823,7 @@ fn the_supplier_can_dispute_only_while_the_window_is_open() {
         f.client().get_receipt(&id, &n).state,
         ReceiptState::Disputed
     );
-    // a disputed receipt cannot be settled by waiting, or disputed again
-    f.at(T0 + WINDOW * 10);
-    assert_eq!(
-        err!(f.client().try_settle_receipt(&id, &n)),
-        Error::WrongReceiptState
-    );
+    // a disputed receipt cannot be disputed again
     assert_eq!(
         err!(f.client().try_dispute(&id, &n)),
         Error::WrongReceiptState
@@ -908,6 +905,121 @@ fn disputes_rulings_and_settlement_need_an_accepted_order() {
         Error::WrongStatus
     );
     assert_eq!(err!(f.client().try_rule(&id, &0, &1)), Error::WrongStatus);
+}
+
+// --- an arbiter who does not answer --------------------------------------------------------
+
+#[test]
+fn a_bad_ruling_window_is_refused() {
+    let f = F::new();
+    let with = |ruling_window: u64| Terms {
+        ruling_window,
+        ..f.terms(DEADLINE, WINDOW)
+    };
+    let month = 30 * 24 * 60 * 60;
+    assert_eq!(f.try_terms(with(0)), Error::BadRulingWindow);
+    assert_eq!(f.try_terms(with(month + 1)), Error::BadRulingWindow);
+    assert_eq!(f.bal(&f.id), 0);
+    f.create_terms(f.bags(), with(1));
+    f.create_terms(f.bags(), with(month));
+}
+
+#[test]
+fn a_dispute_records_when_it_was_raised() {
+    let f = F::new();
+    let id = f.accepted();
+    let n = f.receipt(id, 90_000);
+    assert_eq!(f.client().get_receipt(&id, &n).disputed_at, 0);
+    f.at(T0 + 40);
+    f.client().dispute(&id, &n);
+    assert_eq!(f.client().get_receipt(&id, &n).disputed_at, T0 + 40);
+}
+
+#[test]
+fn the_arbiter_can_rule_until_their_time_is_up_and_not_after() {
+    let f = F::new();
+    let id = f.accepted();
+    let in_time = f.receipt(id, 40_000);
+    let too_late = f.receipt(id, 50_000);
+    f.at(T0 + 40);
+    f.client().dispute(&id, &in_time);
+    f.client().dispute(&id, &too_late);
+    f.at(T0 + 40 + RULING - 1); // the last moment
+    f.client().rule(&id, &in_time, &45_000);
+    f.at(T0 + 40 + RULING);
+    assert_eq!(
+        err!(f.client().try_rule(&id, &too_late, &55_000)),
+        Error::RulingWindowClosed
+    );
+    assert_eq!(f.bal(&f.supplier), 45 * PRICE);
+}
+
+#[test]
+fn if_the_arbiter_says_nothing_the_receivers_count_stands() {
+    let f = F::new();
+    let id = f.accepted();
+    let n = f.receipt(id, 90_000);
+    f.at(T0 + 40);
+    f.client().dispute(&id, &n);
+    // long after the dispute window, but the arbiter still has time
+    f.at(T0 + 40 + RULING - 1);
+    assert_eq!(
+        err!(f.client().try_settle_receipt(&id, &n)),
+        Error::RulingWindowOpen
+    );
+    assert_eq!(f.bal(&f.supplier), 0);
+    f.at(T0 + 40 + RULING);
+    f.client().settle_receipt(&id, &n);
+    let events = f.env.events().all().filter_by_contract(&f.id);
+    let lapsed = RulingLapsed {
+        order_id: id,
+        receipt: n,
+        qty_final: 90_000,
+    }
+    .to_xdr(&f.env, &f.id);
+    assert!(events.events().contains(&lapsed));
+    assert_eq!(f.bal(&f.supplier), 90 * PRICE);
+    let r = f.client().get_receipt(&id, &n);
+    assert_eq!((r.state, r.qty_final), (ReceiptState::Settled, 90_000));
+    // and it is final: the arbiter cannot come back and change it
+    assert_eq!(
+        err!(f.client().try_rule(&id, &n, &0)),
+        Error::WrongReceiptState
+    );
+}
+
+#[test]
+fn ending_a_silent_dispute_needs_nobody_to_sign() {
+    let f = F::new();
+    let id = f.accepted();
+    let n = f.receipt(id, 90_000);
+    f.client().dispute(&id, &n);
+    f.at(T0 + RULING);
+    f.client().settle_receipt(&id, &n);
+    assert!(!f.authed(&f.buyer));
+    assert!(!f.authed(&f.supplier));
+    assert!(!f.authed(&f.receiver));
+    assert!(!f.authed(&f.arbiter));
+}
+
+/// The promise to the buyer: however unhelpful everyone else is, the order can be finished by
+/// deadline + dispute window + ruling window.
+#[test]
+fn every_order_can_be_finished_by_a_known_time() {
+    let f = F::new();
+    let id = f.accepted();
+    f.at(DEADLINE); // the latest possible receipt
+    let n = f.receipt(id, 30_000);
+    f.at(DEADLINE + WINDOW - 1); // disputed at the latest possible moment
+    f.client().dispute(&id, &n);
+    // nobody else ever does anything again
+    f.at(DEADLINE + WINDOW + RULING);
+    f.client().settle_receipt(&id, &n);
+    f.client().reclaim(&id);
+    assert_eq!(f.bal(&f.supplier), 30 * PRICE);
+    assert_eq!(f.bal(&f.buyer), START - 30 * PRICE);
+    assert_eq!(f.bal(&f.id), 0);
+    assert_eq!(f.client().get_order(&id).status, Status::Closed);
 }
 
 // --- getting the rest back -----------------------------------------------------------------

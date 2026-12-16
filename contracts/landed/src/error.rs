@@ -47,4 +47,10 @@ pub enum Error {
     BadAdvance = 20,
     /// The time the supplier had to accept the order has passed.
     AcceptByPassed = 21,
+    /// The arbiter's time to rule is shorter than a second or longer than 30 days.
+    BadRulingWindow = 22,
+    /// The arbiter still has time to rule on this dispute, so it cannot be settled yet.
+    RulingWindowOpen = 23,
+    /// The arbiter's time to rule on this dispute is over; the receiver's count stands.
+    RulingWindowClosed = 24,
 }

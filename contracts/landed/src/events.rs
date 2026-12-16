@@ -69,6 +69,17 @@ pub struct ReceiptRuled {
     pub qty_final: i128,
 }
 
+/// A disputed receipt became final at the receiver's count, because the arbiter did not rule
+/// in time.
+#[contractevent]
+pub struct RulingLapsed {
+    #[topic]
+    pub order_id: u64,
+    #[topic]
+    pub receipt: u32,
+    pub qty_final: i128,
+}
+
 /// Money paid to the supplier.
 #[contractevent]
 pub struct Released {

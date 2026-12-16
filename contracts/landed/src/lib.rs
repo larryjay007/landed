@@ -4,7 +4,8 @@
 //! The buyer locks the full value of an order. A named receiver records the quantity that arrives
 //! on each line. The supplier is paid for what was counted, at the agreed unit price, and the
 //! rest goes back to the buyer after the deadline. If the supplier disagrees with a count, an
-//! arbiter sets the quantity; the arbiter never splits money.
+//! arbiter sets the quantity; the arbiter never splits money, and if the arbiter does not answer
+//! in the agreed time the receiver's count stands.
 //!
 //! An order can offer the supplier an advance, paid when they accept. Deliveries pay the advance
 //! off before anything more goes out, so the supplier's total is always the larger of the advance
@@ -33,7 +34,7 @@ pub use types::*;
 
 use events::{
     OrderAccepted, OrderCancelled, OrderClosed, OrderCreated, ReceiptDisputed, ReceiptRecorded,
-    ReceiptRuled, ReceiptSettled, Refunded, Released,
+    ReceiptRuled, ReceiptSettled, Refunded, Released, RulingLapsed,
 };
 use soroban_sdk::{contract, contractimpl, contracttype, token, Address, BytesN, Env, Vec};
 
@@ -80,6 +81,7 @@ impl Landed {
             deadline,
             accept_by,
             dispute_window,
+            ruling_window,
             advance_bps,
         } = terms;
 
@@ -104,6 +106,9 @@ impl Landed {
         }
         if !(MIN_DISPUTE_WINDOW..=MAX_DISPUTE_WINDOW).contains(&dispute_window) {
             return Err(Error::BadDisputeWindow);
+        }
+        if !(MIN_RULING_WINDOW..=MAX_RULING_WINDOW).contains(&ruling_window) {
+            return Err(Error::BadRulingWindow);
         }
         if advance_bps > MAX_ADVANCE_BPS {
             return Err(Error::BadAdvance);
@@ -163,6 +168,7 @@ impl Landed {
             deadline,
             accept_by,
             dispute_window,
+            ruling_window,
             status: Status::Funded,
             funded: total,
             advance,
@@ -282,6 +288,7 @@ impl Landed {
                 qty_final: 0,
                 evidence: evidence.clone(),
                 recorded_at: now,
+                disputed_at: 0,
                 state: ReceiptState::Pending,
             },
         );
@@ -309,17 +316,25 @@ impl Landed {
         if r.state != ReceiptState::Pending {
             return Err(Error::WrongReceiptState);
         }
-        if env.ledger().timestamp() >= window_end(&order, &r)? {
+        let now = env.ledger().timestamp();
+        if now >= window_end(&order, &r)? {
             return Err(Error::DisputeWindowClosed);
         }
         r.state = ReceiptState::Disputed;
+        r.disputed_at = now;
         save_receipt(&env, order_id, receipt, &r);
         ReceiptDisputed { order_id, receipt }.publish(&env);
         Ok(())
     }
 
-    /// Anyone can make an undisputed receipt final once the supplier's window has ended
-    /// (`now >= recorded_at + dispute_window`). The supplier is paid for it straight away.
+    /// Make a receipt final at the receiver's count, and pay the supplier for it straight away.
+    /// This is possible in two cases:
+    ///
+    /// - nobody disputed it and the supplier's window has ended
+    ///   (`now >= recorded_at + dispute_window`), or
+    /// - the supplier disputed it and the arbiter did not rule in time
+    ///   (`now >= disputed_at + ruling_window`).
+    ///
     /// Nobody has to sign: the chain has no timers, so a person (or a bot) must trigger it.
     pub fn settle_receipt(env: Env, order_id: u64, receipt: u32) -> Result<(), Error> {
         let mut order = load_order(&env, order_id)?;
@@ -327,25 +342,45 @@ impl Landed {
             return Err(Error::WrongStatus);
         }
         let mut r = load_receipt(&env, order_id, receipt)?;
-        if r.state != ReceiptState::Pending {
-            return Err(Error::WrongReceiptState);
-        }
-        if env.ledger().timestamp() < window_end(&order, &r)? {
-            return Err(Error::DisputeWindowOpen);
-        }
+        let now = env.ledger().timestamp();
+        let disputed = match r.state {
+            ReceiptState::Pending => {
+                if now < window_end(&order, &r)? {
+                    return Err(Error::DisputeWindowOpen);
+                }
+                false
+            }
+            ReceiptState::Disputed => {
+                if now < ruling_end(&order, &r)? {
+                    return Err(Error::RulingWindowOpen);
+                }
+                true
+            }
+            ReceiptState::Settled => return Err(Error::WrongReceiptState),
+        };
         let qty_final = r.qty_counted;
         finalize(&env, order_id, &mut order, receipt, &mut r, qty_final)?;
-        ReceiptSettled {
-            order_id,
-            receipt,
-            qty_final,
+        if disputed {
+            RulingLapsed {
+                order_id,
+                receipt,
+                qty_final,
+            }
+            .publish(&env);
+        } else {
+            ReceiptSettled {
+                order_id,
+                receipt,
+                qty_final,
+            }
+            .publish(&env);
         }
-        .publish(&env);
         Ok(())
     }
 
     /// The arbiter decides a disputed receipt by setting the quantity that counts (zero is
-    /// allowed). The ruling is final. The arbiter sets a quantity, never an amount of money.
+    /// allowed). Only possible strictly before `disputed_at + ruling_window`. The ruling is final.
+    /// The arbiter sets a quantity, never an amount of money.
     pub fn rule(env: Env, order_id: u64, receipt: u32, qty_final: i128) -> Result<(), Error> {
         let mut order = load_order(&env, order_id)?;
         order.arbiter.require_auth();
@@ -355,6 +390,9 @@ impl Landed {
         let mut r = load_receipt(&env, order_id, receipt)?;
         if r.state != ReceiptState::Disputed {
             return Err(Error::WrongReceiptState);
+        }
+        if env.ledger().timestamp() >= ruling_end(&order, &r)? {
+            return Err(Error::RulingWindowClosed);
         }
         if !(0..=math::MAX_QTY).contains(&qty_final) {
             return Err(Error::BadQuantity);
@@ -514,6 +552,14 @@ fn window_end(order: &Order, receipt: &Receipt) -> Result<u64, Error> {
     receipt
         .recorded_at
         .checked_add(order.dispute_window)
+        .ok_or(Error::Overflow)
+}
+
+/// The first moment the arbiter can no longer rule on a disputed receipt.
+fn ruling_end(order: &Order, receipt: &Receipt) -> Result<u64, Error> {
+    receipt
+        .disputed_at
+        .checked_add(order.ruling_window)
         .ok_or(Error::Overflow)
 }
 
