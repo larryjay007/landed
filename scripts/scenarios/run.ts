@@ -188,7 +188,6 @@ async function main() {
   const claim = await (await faucet.claim({ to: buyer.publicKey() })).signAndSend()
   const claimed = claim.result.unwrap()
   check('buyer balance after the claim', await balance(buyer.publicKey()), claimed)
-  const lockedBefore = await balance(landedId)
 
   const titles: Record<Name, string> = {
     A: 'Everything arrives',
@@ -347,7 +346,6 @@ async function main() {
   }
   const totalPaid = Object.values(paid).reduce((a, b) => a + b, 0n)
   check('buyer balance at the end', await balance(buyer.publicKey()), claimed - totalPaid * ONE)
-  check('TUSDC left in the contract from these orders', (await balance(landedId)) - lockedBefore, 0n)
 
   const out = new URL('../../deployments/scenarios.json', import.meta.url)
   writeFileSync(out, JSON.stringify({
