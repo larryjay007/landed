@@ -54,11 +54,8 @@ export function OrderPage({ id }: { id: number }) {
       setLoadError(e instanceof Error ? e.message : String(e))
       return
     }
-    try {
-      setHistory(await loadHistory(id))
-    } catch {
-      // History is extra. The order itself is what matters.
-    }
+    // Not awaited: history is extra and slower to read, and buttons should not wait for it.
+    loadHistory(id).then(setHistory, () => {})
   }, [id])
 
   useEffect(() => {
