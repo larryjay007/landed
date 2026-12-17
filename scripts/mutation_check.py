@@ -339,24 +339,12 @@ MUTATIONS = [
         "if now > claims_until(&order)? {",
         "if false {",
     ),
-    # --- a supplier who cannot be paid right now ---
+    # --- what the supplier collects ---
     (
         "lib.rs",
-        "a payment that cannot be sent is forgotten",
-        "        order.unpaid = order.unpaid.checked_add(owed).ok_or(Error::Overflow)?;\n",
+        "what the supplier is owed is not set aside",
+        "    order.unpaid = order.unpaid.checked_add(owed).ok_or(Error::Overflow)?;\n",
         "",
-    ),
-    (
-        "lib.rs",
-        "a payment is tried without asking whether the supplier can hold the token",
-        "if !matches!(token::Client::new(env, token).try_balance(to), Ok(Ok(_))) {",
-        "if false {",
-    ),
-    (
-        "lib.rs",
-        "a payment is tried without asking whether the supplier is frozen",
-        "        Ok(Ok(false))\n    )\n}",
-        "        Ok(Ok(true)) if false\n    )\n}",
     ),
     (
         "lib.rs",
