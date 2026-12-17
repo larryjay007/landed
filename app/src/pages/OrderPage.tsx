@@ -1,0 +1,368 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { type Action, type Role, actionsFor, nextStep, settleableAt } from '../actions'
+import {
+  type HistoryEntry,
+  type OrderData,
+  chainNow,
+  contractCalls,
+  loadHistory,
+  loadOrder,
+  tokenCode,
+  txLink,
+} from '../chain'
+import { loadCast, roleNames, roles } from '../demo'
+import { formatMoney, formatQty, parseQty } from '../money'
+
+/**
+ * A ledger closes about every five seconds, so a button that opens at time T is shown a few
+ * seconds after T. That way the transaction lands in a ledger where it is allowed.
+ */
+const LEDGER_MARGIN = 6
+
+function useNow() {
+  const [now, setNow] = useState(chainNow)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(chainNow()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  return Math.floor(now) - LEDGER_MARGIN
+}
+
+function duration(seconds: number) {
+  const s = Math.max(0, Math.ceil(seconds))
+  if (s >= 2 * 86400) return `${Math.floor(s / 86400)} days`
+  if (s >= 2 * 3600) return `${Math.floor(s / 3600)} hours`
+  if (s >= 60) return `${Math.floor(s / 60)} min ${s % 60} s`
+  return `${s} s`
+}
+
+export function OrderPage({ id }: { id: number }) {
+  const [data, setData] = useState<OrderData | null>(null)
+  const [history, setHistory] = useState<HistoryEntry[]>([])
+  const [loadError, setLoadError] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [role, setRole] = useState<Role>('buyer')
+  const now = useNow()
+  const cast = useRef(loadCast()).current
+
+  const refresh = useCallback(async () => {
+    try {
+      setData(await loadOrder(id))
+      setLoadError('')
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : String(e))
+      return
+    }
+    try {
+      setHistory(await loadHistory(id))
+    } catch {
+      // History is extra. The order itself is what matters.
+    }
+  }, [id])
+
+  useEffect(() => {
+    void refresh()
+    const timer = setInterval(() => void refresh(), 8000)
+    return () => clearInterval(timer)
+  }, [refresh])
+
+  if (!data)
+    return (
+      <div className="card narrow">
+        {loadError ? (
+          <>
+            <p className="error">{loadError}</p>
+            <button className="button" onClick={() => void refresh()}>
+              Try again
+            </button>
+          </>
+        ) : (
+          <p className="muted">Reading order {id} from Stellar testnet…</p>
+        )}
+      </div>
+    )
+
+  const { order, view, receipts, receiptViews } = data
+  const mine = !!cast && roles.every((r) => cast[r].publicKey() === order[r])
+  const actions = mine ? actionsFor(role, view, receiptViews, now) : []
+  const step = nextStep(view, receiptViews, now)
+  const held = order.funded - order.paid - order.refunded
+  const collected = order.paid - order.unpaid
+
+  async function run(action: Action, qty: bigint | null) {
+    if (!cast) return
+    const key = cast[role]
+    setBusy(true)
+    setError('')
+    try {
+      switch (action.kind) {
+        case 'accept':
+        case 'cancel':
+        case 'reclaim':
+        case 'collect':
+          await contractCalls[action.kind](key, id)
+          break
+        case 'record':
+        case 'claim':
+          await contractCalls[action.kind](key, id, action.line, qty!)
+          break
+        case 'answer':
+        case 'rule':
+          await contractCalls[action.kind](key, id, action.receipt, qty!)
+          break
+        case 'dispute':
+        case 'settle':
+          await contractCalls[action.kind](key, id, action.receipt)
+          break
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+    await refresh()
+    setBusy(false)
+  }
+
+  return (
+    <div className="order">
+      <div className="order-head">
+        <div>
+          <p className="eyebrow">Order {id}</p>
+          <h1>{order.lines.map((line) => line.label).join(', ')}</h1>
+        </div>
+        <span className={`status ${view.status.toLowerCase()}`}>
+          {{ Funded: 'Waiting for the supplier', Accepted: 'In progress', Closed: 'Finished', Cancelled: 'Cancelled' }[view.status]}
+        </span>
+      </div>
+
+      <div className="money">
+        <Figure label="Locked for this order" value={order.funded} />
+        <Figure label="Still held" value={held} tone="held" />
+        <Figure label="Supplier has received" value={collected} tone="good" note={order.unpaid > 0n ? `${formatMoney(order.unpaid)} more waiting to be collected` : undefined} />
+        <Figure label="Buyer got back" value={order.refunded} tone="back" />
+      </div>
+
+      {order.lines.map((line, index) => {
+        const percent = Number(((line.qty_settled < line.qty_ordered ? line.qty_settled : line.qty_ordered) * 1000n) / line.qty_ordered) / 10
+        return (
+          <div className="line" key={index}>
+            <div className="line-text">
+              <span>
+                <b>{formatQty(line.qty_settled)}</b> of {formatQty(line.qty_ordered)} counted and final
+              </span>
+              <span>
+                {formatMoney(line.unit_price)} {tokenCode} each
+              </span>
+            </div>
+            <div className="bar">
+              <i style={{ width: `${percent}%` }} />
+            </div>
+          </div>
+        )
+      })}
+
+      {step && (
+        <div className="next">
+          <p>
+            {step.text}
+            {step.waitUntil !== undefined && step.waitUntil > now && (
+              <b className="countdown"> {duration(step.waitUntil - now)}</b>
+            )}
+          </p>
+          {mine && step.role !== role && (
+            <button className="button" onClick={() => setRole(step.role)}>
+              Be the {roleNames[step.role].toLowerCase()}
+            </button>
+          )}
+        </div>
+      )}
+      {!step && view.status === 'Closed' && (
+        <div className="next done">
+          <p>This order is finished. Every amount above is read from the contract.</p>
+          <a className="button" href="#/try">
+            Place another
+          </a>
+        </div>
+      )}
+
+      {mine ? (
+        <section className="panel">
+          <div className="tabs" role="tablist" aria-label="Who you are">
+            {roles.map((r) => (
+              <button key={r} role="tab" aria-selected={r === role} className={r === role ? 'on' : ''} onClick={() => { setRole(r); setError('') }}>
+                {roleNames[r]}
+              </button>
+            ))}
+          </div>
+          <div className="todo">
+            {actions.length === 0 && <p className="muted">Nothing for the {roleNames[role].toLowerCase()} to do right now.</p>}
+            {actions.map((action) => (
+              <ActionCard key={JSON.stringify(action)} action={action} data={data} role={role} busy={busy} run={run} />
+            ))}
+            {busy && <p className="muted working">Waiting for Stellar. This takes about five seconds…</p>}
+            {error && <p className="error">{error}</p>}
+          </div>
+        </section>
+      ) : (
+        <p className="muted watching">
+          You are looking at someone else’s order, so there is nothing to press. <a href="#/try">Place your own</a>
+        </p>
+      )}
+
+      {receiptViews.length > 0 && (
+        <section>
+          <h2>Counts</h2>
+          <ul className="counts">
+            {receiptViews.map((r) => {
+              const raw = receipts[r.number]!
+              const at = settleableAt(view, r)
+              return (
+                <li key={r.number}>
+                  <span>
+                    {r.state === 'Claimed' && <>Supplier says <b>{formatQty(raw.qty_claimed)}</b> were delivered</>}
+                    {r.state === 'Pending' && <>Store keeper counted <b>{formatQty(raw.qty_counted)}</b></>}
+                    {r.state === 'Disputed' && <>Store keeper counted <b>{formatQty(raw.qty_counted)}</b>, and it is disputed</>}
+                    {r.state === 'Settled' && <><b>{formatQty(raw.qty_final)}</b> arrived{raw.qty_final !== raw.qty_counted && ` (the count was ${formatQty(raw.qty_counted)})`}</>}
+                  </span>
+                  <span className={`chip ${r.state.toLowerCase()}`}>
+                    {r.state === 'Settled' ? 'Final' : at !== null && at > now ? duration(at - now) : 'Ready to settle'}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+
+      {history.length > 0 && (
+        <section>
+          <h2>What happened, on chain</h2>
+          <ol className="history">
+            {history.map((event) => (
+              <li key={event.id}>
+                <time>{new Date(event.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time>
+                <span>{describe(event)}</span>
+                <a href={txLink(event.tx)} target="_blank" rel="noreferrer">
+                  {event.tx.slice(0, 8)}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </div>
+  )
+}
+
+function Figure({ label, value, tone, note }: { label: string; value: bigint; tone?: string; note?: string }) {
+  return (
+    <div className={`figure ${tone ?? ''}`}>
+      <span>{label}</span>
+      <strong>{formatMoney(value)}</strong>
+      <small>{note ?? tokenCode}</small>
+    </div>
+  )
+}
+
+function ActionCard({ action, data, role, busy, run }: { action: Action; data: OrderData; role: Role; busy: boolean; run: (a: Action, qty: bigint | null) => void }) {
+  const [text, setText] = useState('')
+  const qty = parseQty(text)
+  const receipt = 'receipt' in action ? data.receipts[action.receipt]! : null
+
+  const simple = (title: string, detail: string, button: string) => (
+    <div className="act">
+      <div>
+        <h3>{title}</h3>
+        <p>{detail}</p>
+      </div>
+      <button className="button primary" disabled={busy} onClick={() => run(action, null)}>
+        {button}
+      </button>
+    </div>
+  )
+
+  const withQty = (title: string, detail: string, button: string, zeroOk: boolean) => (
+    <form
+      className="act"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (qty !== null && (zeroOk || qty > 0n)) {
+          run(action, qty)
+          setText('')
+        }
+      }}
+    >
+      <div>
+        <h3>{title}</h3>
+        <p>{detail}</p>
+        <input inputMode="decimal" placeholder="How many?" aria-label="How many?" value={text} onChange={(e) => setText(e.target.value)} />
+      </div>
+      <button className="button primary" disabled={busy || qty === null || (!zeroOk && qty === 0n)}>
+        {button}
+      </button>
+    </form>
+  )
+
+  switch (action.kind) {
+    case 'accept':
+      return simple('Accept this order', data.order.advance > 0n ? `You agree to the terms and are paid ${formatMoney(data.order.advance)} ${tokenCode} now. The rest is owed as goods arrive.` : 'You agree to the terms. The money is already locked, so you can ship knowing it is there.', 'Accept')
+    case 'cancel':
+      return simple('Cancel this order', 'The supplier has not accepted yet, so you can take all of it back.', 'Cancel order')
+    case 'reclaim':
+      return simple('Take back the rest', `The deadline has passed. ${formatMoney(data.order.funded - data.order.paid - data.order.refunded)} ${tokenCode} was for goods that did not arrive.`, 'Take it back')
+    case 'collect':
+      return simple('Collect your money', `${formatMoney(data.order.unpaid)} ${tokenCode} is yours and waiting for you.`, 'Collect')
+    case 'record':
+      return withQty('Count what arrived', 'Count only what is in front of you and in good condition. Try 92.', 'Record the count', false)
+    case 'claim':
+      return withQty('I delivered, and nobody counted it', 'The store keeper will be asked to confirm. You are not paid on your word alone.', 'Claim delivery', false)
+    case 'answer':
+      return withQty('The supplier says they delivered', `They say ${formatQty(receipt!.qty_claimed)}. How many did you actually receive? Enter 0 if nothing came.`, 'Answer', true)
+    case 'rule':
+      return withQty('Decide how many arrived', receipt!.state.tag === 'Claimed' ? `The supplier says ${formatQty(receipt!.qty_claimed)}. The store keeper did not answer. You set the quantity, and the contract does the maths.` : `The store keeper counted ${formatQty(receipt!.qty_counted)}. You set the quantity, and the contract does the maths.`, 'Decide', true)
+    case 'dispute':
+      return simple(role === 'buyer' ? 'That count is too high' : 'That count is too low', `The store keeper counted ${formatQty(receipt!.qty_counted)}. If that is wrong, send it to the arbiter before the time runs out.`, 'Dispute it')
+    case 'settle':
+      return simple('Settle this count', receipt!.state.tag === 'Claimed' ? 'Nobody confirmed this delivery in time, so nothing is owed for it. Anyone can close it.' : `Time is up, so the count of ${formatQty(receipt!.qty_counted)} stands. Anyone can make it final.`, 'Settle')
+  }
+}
+
+function describe(event: HistoryEntry): string {
+  const d = event.data
+  const q = (v: unknown) => formatQty(v as bigint)
+  const m = (v: unknown) => `${formatMoney(v as bigint)} ${tokenCode}`
+  switch (event.name) {
+    case 'order_created':
+      return `Buyer locked ${m(d.total)}`
+    case 'order_accepted':
+      return 'Supplier accepted'
+    case 'order_cancelled':
+      return `Buyer cancelled and got ${m(d.refunded)} back`
+    case 'receipt_recorded':
+      return `Store keeper counted ${q(d.qty)}`
+    case 'delivery_claimed':
+      return `Supplier says ${q(d.qty)} were delivered`
+    case 'claim_answered':
+      return `Store keeper answered: ${q(d.qty)} arrived`
+    case 'claim_lapsed':
+      return 'Nobody confirmed the delivery, so nothing is owed for it'
+    case 'receipt_disputed':
+      return 'The count was disputed'
+    case 'receipt_settled':
+      return `The count of ${q(d.qty_final)} became final`
+    case 'receipt_ruled':
+      return `Arbiter decided that ${q(d.qty_final)} arrived`
+    case 'ruling_lapsed':
+      return `Arbiter did not answer in time, so the count of ${q(d.qty_final)} stands`
+    case 'payment_waiting':
+      return `${m(d.amount)} became the supplier’s to collect`
+    case 'released':
+      return `${m(d.amount)} paid to the supplier`
+    case 'refunded':
+      return `${m(d.amount)} returned to the buyer`
+    case 'order_closed':
+      return 'Order finished'
+    default:
+      return event.name.replace(/_/g, ' ')
+  }
+}
