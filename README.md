@@ -14,6 +14,18 @@ and the buyer gets 800 back.
 
 Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail).
 
+## How to run
+
+With Node 22 or newer, from the root of this repository:
+
+```sh
+npm --prefix app run demo
+```
+
+It installs the app and opens it in your browser. Press **Try it yourself**: the app makes four testnet accounts for
+you (buyer, supplier, store keeper, arbiter), gives the buyer test dollars, and walks you through an order. No wallet,
+no keys, no environment variables. A whole order takes about five minutes, most of it waiting for the deadline.
+
 ## How an order works
 
 1. **The buyer locks the money** and names the supplier, the receiver and an arbiter. The order can offer the
@@ -22,8 +34,9 @@ Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hac
    can cancel and take everything back.
 3. **The receiver counts what arrives**, in as many loads as it takes.
 4. **Either side can dispute a count** within an agreed window: the supplier if it is too low, the buyer if it is too
-   high. If neither does, anyone can settle it and the supplier is paid. Deliveries pay off the advance first, so the
-   supplier's total is the larger of the advance and the value of what arrived, and never more than the order.
+   high. If neither does, anyone can settle it, and the money for that count becomes the supplier's to collect.
+   Deliveries pay off the advance first, so the supplier's total is the larger of the advance and the value of what
+   arrived, and never more than the order.
 5. **If there is a dispute, the arbiter sets the quantity.** They never split money. If they say nothing within the
    agreed time, the receiver's count stands, so a silent arbiter cannot lock anyone's money forever.
 6. **If goods arrive and nobody records them, the supplier claims the delivery.** The receiver has a window to answer
@@ -32,12 +45,13 @@ Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hac
 7. **The buyer takes back the rest** once the deadline has passed, plus one more window for the supplier to claim a
    late delivery.
 
-If the supplier cannot receive the token at the moment they are paid (no trustline, or frozen by the issuer), their
-money waits for them in the contract and anyone can send it on later. It never holds up the buyer's share.
+The supplier collects what they have earned with one call (anyone can press it for them, it can only go to the
+supplier). Settling never sends them money, so a supplier whose account cannot take the payment that day (no
+trustline, a low limit, frozen by the issuer) cannot hold up the order or the buyer's share.
 
 ## See it on testnet
 
-These ten orders ran as real transactions on Stellar testnet on 16 December 2026. Each is for 100 panels at
+These ten orders ran as real transactions on Stellar testnet on 17 December 2026. Each is for 100 panels at
 100 TUSDC (a test token), with synthetic data.
 
 | | What happened | Supplier received | Buyer got back |
@@ -51,7 +65,7 @@ These ten orders ran as real transactions on Stellar testnet on 16 December 2026
 | G | 100 typed in, only 80 came, buyer disputes, arbiter says 80 | 8,000 | 2,000 |
 | H | 100 arrive, receiver records nothing, supplier claims, arbiter confirms | 10,000 | 0 |
 | I | Nothing came, supplier claims 100 anyway, nobody confirms | 0 | 10,000 |
-| J | 92 arrive, supplier has no trustline that day and collects later | 9,200 | 800 |
+| J | 92 arrive, supplier's account is limited to 1 dollar that day, they collect later | 9,200 | 800 |
 
 Every step of each one, with its transaction hash, is in
 [deployments/scenarios.json](deployments/scenarios.json). Put a hash after
@@ -59,13 +73,13 @@ Every step of each one, with its transaction hash, is in
 
 | Contract | Testnet address |
 |---|---|
-| Landed | [`CDGOYZIZ6CV72TPQ67I2OOSQ4KIXQMXXL6AY7VWI2KUXF2OAUTZ7BEXT`](https://stellar.expert/explorer/testnet/contract/CDGOYZIZ6CV72TPQ67I2OOSQ4KIXQMXXL6AY7VWI2KUXF2OAUTZ7BEXT) |
-| TUSDC, the test token (not USDC, not Circle's) | [`CBJ6GYFTVJ6QEGPYSSDMUF56GZJSJVUOPWNRM6BLF3YZHU6T6RAQXSXI`](https://stellar.expert/explorer/testnet/contract/CBJ6GYFTVJ6QEGPYSSDMUF56GZJSJVUOPWNRM6BLF3YZHU6T6RAQXSXI) |
-| Faucet for the test token | [`CCVLZVAXRVWQOSCK625URKORXIUQ3K6AOWQH44WTXT6VVA3CS2D3BFBU`](https://stellar.expert/explorer/testnet/contract/CCVLZVAXRVWQOSCK625URKORXIUQ3K6AOWQH44WTXT6VVA3CS2D3BFBU) |
+| Landed | [`CALRU72LEY6IPZD4YKE2O5CA5E6DPBIZMQDWU3CDUF4DMDZFKMJMSD2N`](https://stellar.expert/explorer/testnet/contract/CALRU72LEY6IPZD4YKE2O5CA5E6DPBIZMQDWU3CDUF4DMDZFKMJMSD2N) |
+| TUSDC, the test token (not USDC, not Circle's) | [`CCMW6J2TGCJF35T6GPYU5MEOZNLWP2I2X6ABYCWBH65LBB4A7S7IJ5P3`](https://stellar.expert/explorer/testnet/contract/CCMW6J2TGCJF35T6GPYU5MEOZNLWP2I2X6ABYCWBH65LBB4A7S7IJ5P3) |
+| Faucet for the test token | [`CDEQ7CKVRV4P4APPZU2YCEHA5FRFBXHHFXAFBNR2UODBFIOJPGFNRN7O`](https://stellar.expert/explorer/testnet/contract/CDEQ7CKVRV4P4APPZU2YCEHA5FRFBXHHFXAFBNR2UODBFIOJPGFNRN7O) |
 
-## Run it
+## Check it
 
-**The tests** (Rust with the `wasm32v1-none` target):
+**The contract's tests** (Rust with the `wasm32v1-none` target):
 
 ```sh
 cargo test --workspace
@@ -73,6 +87,14 @@ cargo test --workspace
 
 They cover every scenario above, who must sign each call, the exact second each time limit starts and ends, and a
 property test that money is conserved over random sequences of deliveries, disputes and rulings.
+
+**The app's tests:**
+
+```sh
+cd app
+npm install
+npm test
+```
 
 **The ten scenarios, yourself, on testnet** (Node 22 or newer, about twenty minutes, no keys or setup):
 
@@ -105,8 +127,9 @@ It makes fresh accounts, runs all ten, checks every balance against the chain an
 
 ## Status
 
-Started 15 December 2026. Done: the contract, its tests, and the testnet deployment and scenarios above. Next: the
-web app.
+Started 15 December 2026. Done: the contract, its tests, the testnet deployment and scenarios above, and the web app
+in demo mode (accounts made in the browser). Not done: connecting your own wallet, and orders with more than one line
+in the app (the contract supports them).
 
 ## Licence
 
