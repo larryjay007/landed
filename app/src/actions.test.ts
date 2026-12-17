@@ -20,7 +20,7 @@ function order(over: Partial<OrderView> = {}): OrderView {
 }
 
 function receipt(over: Partial<ReceiptView> = {}): ReceiptView {
-  return { number: 0, line: 0, state: 'Pending', recordedAt: 500, disputedAt: 0, ...over }
+  return { number: 0, line: 0, state: 'Pending', recordedAt: 500, disputedAt: 0, qtyFinal: 0n, ...over }
 }
 
 const kinds = (...args: Parameters<typeof actionsFor>) => actionsFor(...args).map((a) => a.kind)
@@ -162,6 +162,25 @@ describe('the next step shown to a visitor', () => {
 
   it('sends the buyer to take back the rest at the end', () => {
     expect(nextStep(order(), [], DEADLINE + WINDOW + 1)?.role).toBe('buyer')
+  })
+
+  it('does not say the goods are on their way once some have arrived and been paid for', () => {
+    const settled = [receipt({ state: 'Settled', qtyFinal: 92_000n })]
+    const step = nextStep(order(), settled, 700)
+    expect(step?.text).not.toMatch(/on their way/)
+    expect(step?.text).toMatch(/rest/)
+    expect(step?.role).toBe('buyer')
+    expect(step?.waitUntil).toBe(DEADLINE + WINDOW + 1)
+  })
+
+  it('still says they are on their way if the only thing settled counted for nothing', () => {
+    const lapsed = [receipt({ state: 'Settled', qtyFinal: 0n })]
+    expect(nextStep(order(), lapsed, 700)?.text).toMatch(/on their way/)
+  })
+
+  it('says why all the money is coming back when the time ran out before anything was counted', () => {
+    const step = nextStep(order(), [], DEADLINE + WINDOW + 1)
+    expect(step?.text).toMatch(/ran out before any goods were counted/)
   })
 
   it('has nothing to say once everything is done', () => {

@@ -45,6 +45,14 @@ export function OrderPage({ id }: { id: number }) {
   const [role, setRole] = useState<Role>('buyer')
   const now = useNow()
   const cast = useRef(loadCast()).current
+  const step = data ? nextStep(data.view, data.receiptViews, now) : null
+
+  // Whenever it becomes someone else's turn, the visitor becomes that person. They can still tap
+  // another name; that choice holds until the order moves on.
+  const turn = step ? `${step.role}: ${step.text}` : ''
+  useEffect(() => {
+    if (step) setRole(step.role)
+  }, [turn])
 
   const refresh = useCallback(async () => {
     try {
@@ -83,7 +91,6 @@ export function OrderPage({ id }: { id: number }) {
   const { order, view, receipts, receiptViews } = data
   const mine = !!cast && roles.every((r) => cast[r].publicKey() === order[r])
   const actions = mine ? actionsFor(role, view, receiptViews, now) : []
-  const step = nextStep(view, receiptViews, now)
   const held = order.funded - order.paid - order.refunded
   const collected = order.paid - order.unpaid
 
@@ -132,6 +139,18 @@ export function OrderPage({ id }: { id: number }) {
         </span>
       </div>
 
+      {(view.status === 'Funded' || view.status === 'Accepted') && (
+        <p className="timer">
+          {view.deadline > now + LEDGER_MARGIN ? (
+            <>
+              Time left to deliver: <b>{duration(view.deadline - now - LEDGER_MARGIN)}</b>
+            </>
+          ) : (
+            'The time to deliver is over.'
+          )}
+        </p>
+      )}
+
       <div className="money">
         <Figure label="Locked for this order" value={order.funded} />
         <Figure label="Still held" value={held} tone="held" />
@@ -166,11 +185,6 @@ export function OrderPage({ id }: { id: number }) {
               <b className="countdown"> {duration(step.waitUntil - now)}</b>
             )}
           </p>
-          {mine && step.role !== role && (
-            <button className="button" onClick={() => setRole(step.role)}>
-              Be the {roleNames[step.role].toLowerCase()}
-            </button>
-          )}
         </div>
       )}
       {!step && view.status === 'Closed' && (
@@ -192,6 +206,9 @@ export function OrderPage({ id }: { id: number }) {
             ))}
           </div>
           <div className="todo">
+            <p className="who">
+              You are the <b>{roleNames[role].toLowerCase()}</b> now. Tap a name above to be someone else.
+            </p>
             {actions.length === 0 && <p className="muted">Nothing for the {roleNames[role].toLowerCase()} to do right now.</p>}
             {actions.map((action) => (
               <ActionCard key={JSON.stringify(action)} action={action} data={data} role={role} busy={busy} run={run} />

@@ -96,6 +96,7 @@ export async function loadOrder(id: number): Promise<OrderData> {
       state: r.state.tag,
       recordedAt: Number(r.recorded_at),
       disputedAt: Number(r.disputed_at),
+      qtyFinal: r.qty_final,
     })),
   }
 }

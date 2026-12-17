@@ -25,6 +25,8 @@ export interface ReceiptView {
   state: 'Claimed' | 'Pending' | 'Disputed' | 'Settled'
   recordedAt: number
   disputedAt: number
+  /** What finally counted, in thousandths of a unit. Zero until settled. */
+  qtyFinal: bigint
 }
 
 export type Action =
@@ -124,12 +126,25 @@ export function nextStep(order: OrderView, receipts: ReceiptView[], now: number)
     return { role: 'buyer', text: 'Time is up on this count. Settle it to make it final.' }
   }
 
-  if (now <= order.deadline) return { role: 'receiver', text: 'The goods are on their way. When they arrive, the store keeper counts them.' }
+  const arrived = receipts.some((r) => r.state === 'Settled' && r.qtyFinal > 0n)
+  if (now <= order.deadline)
+    return arrived
+      ? {
+          role: 'buyer',
+          text: 'The supplier is paid for what arrived. If nothing else comes, the buyer can take back the money for the rest in',
+          waitUntil: claimsUntil(order) + 1,
+        }
+      : { role: 'receiver', text: 'The goods are on their way. When they arrive, the store keeper counts them.' }
   if (now <= claimsUntil(order))
     return {
       role: 'supplier',
       text: 'The deadline has passed. The supplier has a moment to claim a delivery nobody counted.',
       waitUntil: claimsUntil(order) + 1,
     }
-  return { role: 'buyer', text: 'The deadline has passed. The buyer takes back the money for whatever did not arrive.' }
+  return {
+    role: 'buyer',
+    text: arrived
+      ? 'The time to deliver is over. The buyer takes back the money for whatever did not arrive.'
+      : 'The time to deliver ran out before any goods were counted. The buyer can take all the money back.',
+  }
 }
