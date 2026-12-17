@@ -107,8 +107,8 @@ pub struct Order {
     pub earned: i128,
     /// Total that is the supplier's so far: once accepted, the larger of `advance` and `earned`.
     pub paid: i128,
-    /// The part of `paid` that could not be sent because the supplier's address could not receive
-    /// the token at the time. It waits here until `withdraw` sends it.
+    /// The part of `paid` the supplier has not collected yet. It waits here until `withdraw`
+    /// sends it.
     pub unpaid: i128,
     /// Total returned to the buyer so far.
     pub refunded: i128,

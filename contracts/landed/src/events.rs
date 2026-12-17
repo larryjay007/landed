@@ -122,7 +122,7 @@ pub struct Released {
     pub paid_total: i128,
 }
 
-/// Money that is the supplier's but could not be sent to them yet. `withdraw` sends it.
+/// Money that became the supplier's and is waiting for them. `withdraw` sends it.
 #[contractevent]
 pub struct PaymentWaiting {
     #[topic]

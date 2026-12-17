@@ -19,9 +19,12 @@
 //! prices in the token's smallest units per whole unit, and rounding happens once per line on the
 //! running total, never per receipt.
 //!
+//! What the supplier earns is set aside for them when a count becomes final, and `withdraw` sends
+//! it. Making a count final never depends on whether the supplier can receive money that day.
+//!
 //! Invariant, true after every call: `paid + refunded + held == funded`, where `held` is what is
-//! still locked for the order. If a payment to the supplier cannot be delivered it still counts
-//! as `paid`, and waits in the contract as `unpaid` until it can be.
+//! still locked for the order. Money that is the supplier's but not collected yet counts as `paid`
+//! and is also recorded as `unpaid`.
 
 #[cfg(test)]
 extern crate std;
@@ -64,7 +67,7 @@ pub struct Landed;
 impl Landed {
     /// The contract's version, so a tool can tell which build it is talking to.
     pub fn version() -> u32 {
-        2
+        3
     }
 
     /// Create an order and lock its full value. Returns the order's id (1, 2, 3, ...).
@@ -595,9 +598,8 @@ impl Landed {
         Ok(())
     }
 
-    /// Send the supplier any money that is theirs but could not be sent when it was earned.
-    /// Returns the amount, zero if nothing was waiting. Nobody has to sign, because it can only
-    /// go to the order's supplier. If they still cannot receive it, the call fails and the money
+    /// Send the supplier what they have earned and not collected yet. Returns the amount, zero if
+    /// nothing was waiting. Nobody has to sign, because it can only go to the order's supplier. If they still cannot receive it, the call fails and the money
     /// keeps waiting.
     pub fn withdraw(env: Env, order_id: u64) -> Result<i128, Error> {
         let mut order = load_order(&env, order_id)?;
@@ -634,7 +636,7 @@ impl Landed {
     }
 }
 
-/// Make a receipt final with `qty_final`, pay what is newly owed on its line, and close the order
+/// Make a receipt final with `qty_final`, set aside what is newly owed to the supplier, and close the order
 /// if nothing is left to do. The caller publishes the receipt's own event.
 fn finalize(
     env: &Env,
@@ -688,33 +690,14 @@ fn finalize(
         order.status = Status::Closed;
     }
 
-    // A supplier who cannot receive the token right now (no trustline, or frozen by the issuer)
-    // must not be able to stop the order from finishing: that would lock the buyer's share too.
-    // So a payment that fails is set aside for them instead of failing the call.
-    let sent = owed > 0
-        && can_receive(env, &order.token, &order.supplier)
-        && matches!(
-            token::Client::new(env, &order.token).try_transfer(
-                &env.current_contract_address(),
-                &order.supplier,
-                &owed,
-            ),
-            Ok(Ok(()))
-        );
-    if owed > 0 && !sent {
-        order.unpaid = order.unpaid.checked_add(owed).ok_or(Error::Overflow)?;
-    }
+    // What is owed is set aside for the supplier to collect with `withdraw`. Nothing is sent from
+    // here, so nothing about the supplier's account (no trustline, a low limit, frozen by the
+    // issuer) can stop a count from becoming final or keep the buyer from their own share.
+    order.unpaid = order.unpaid.checked_add(owed).ok_or(Error::Overflow)?;
     save_receipt(env, order_id, number, receipt);
     save_order(env, order_id, order);
 
-    if sent {
-        Released {
-            order_id,
-            amount: owed,
-            paid_total: order.paid,
-        }
-        .publish(env);
-    } else if owed > 0 {
+    if owed > 0 {
         PaymentWaiting {
             order_id,
             amount: owed,
@@ -762,23 +745,6 @@ fn ruling_end(order: &Order, receipt: &Receipt) -> Result<u64, Error> {
         receipt.disputed_at
     };
     from.checked_add(order.ruling_window).ok_or(Error::Overflow)
-}
-
-/// Whether a payment to `to` looks deliverable, asked with read-only calls before trying it.
-///
-/// Trying and catching the failure is not enough on the network. A Stellar asset debits the sender
-/// before it finds that the receiver cannot be credited. Simulation does not count that rolled-back
-/// write, execution does, and the transaction runs out of the write bytes it was given.
-fn can_receive(env: &Env, token: &Address, to: &Address) -> bool {
-    // Fails for an account with no trustline for the asset.
-    if !matches!(token::Client::new(env, token).try_balance(to), Ok(Ok(_))) {
-        return false;
-    }
-    // False for an address the issuer has frozen. A token without this function has no such state.
-    !matches!(
-        token::StellarAssetClient::new(env, token).try_authorized(to),
-        Ok(Ok(false))
-    )
 }
 
 /// The last moment the supplier can claim a delivery. The buyer can reclaim after it.
