@@ -12,8 +12,9 @@
  *   G  100 typed, buyer disputes, 80 came      supplier  8,000   buyer gets back 2,000
  *   H  100 arrive, nothing recorded, claimed   supplier 10,000   buyer gets back     0
  *   I  nothing arrives, supplier claims 100    supplier      0   buyer gets back 10,000
- *   J  92 arrive, supplier cannot be paid yet  supplier  9,200   buyer gets back   800
+ *   J  92 arrive, supplier's limit is too low  supplier  9,200   buyer gets back   800
  *
+ * When a count becomes final the money is set aside for the supplier, who then collects it.
  * Every account is made fresh, in memory, and funded by friendbot. Nothing secret is saved.
  * Takes about twenty minutes, most of it waiting for real dispute windows and deadlines to pass.
  *
@@ -63,10 +64,18 @@ function check(what: string, actual: unknown, expected: unknown) {
 
 /** Close time of the newest ledger, in seconds: the clock the contract sees. */
 async function chainTime(): Promise<bigint> {
-  const response = await fetch('https://horizon-testnet.stellar.org/ledgers?order=desc&limit=1')
-  if (!response.ok) throw new Error(`Horizon answered ${response.status}`)
-  const body = (await response.json()) as { _embedded: { records: { closed_at: string }[] } }
-  return BigInt(Math.floor(Date.parse(body._embedded.records[0]!.closed_at) / 1000))
+  // Asked many times over twenty minutes, so one dropped request must not end the run.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetch('https://horizon-testnet.stellar.org/ledgers?order=desc&limit=1')
+      if (!response.ok) throw new Error(`Horizon answered ${response.status}`)
+      const body = (await response.json()) as { _embedded: { records: { closed_at: string }[] } }
+      return BigInt(Math.floor(Date.parse(body._embedded.records[0]!.closed_at) / 1000))
+    } catch (error) {
+      if (attempt === 10) throw error
+      await sleep(5000)
+    }
+  }
 }
 
 async function waitFor(moment: bigint, why: string) {
@@ -87,7 +96,7 @@ async function fund(key: Keypair) {
   }
 }
 
-/** Open the account's trustline for TUSDC, or with limit '0' close it, so it cannot be paid. */
+/** Open the account's trustline for TUSDC, or set how much it may hold. */
 async function trust(key: Keypair, limit?: string) {
   const tx = new TransactionBuilder(await server.getAccount(key.publicKey()), { fee: BASE_FEE, networkPassphrase })
     .addOperation(Operation.changeTrust({ asset, limit }))
@@ -145,6 +154,22 @@ async function send<T>(
   return sent.result.unwrap()
 }
 
+/**
+ * Orders are numbered in sequence, so if anyone else places one in the same few seconds, ours was
+ * prepared for a number that is now taken and fails on chain. Preparing it again is safe.
+ */
+async function retrying<T>(attemptOnce: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await attemptOnce()
+    } catch (error) {
+      if (attempt === 5 || !String(error).includes('transaction did not succeed')) throw error
+      log('  another order landed at the same moment; preparing this one again')
+      await sleep(2000 + Math.random() * 3000)
+    }
+  }
+}
+
 async function main() {
   const startedAt = new Date().toISOString()
   log('making accounts')
@@ -189,7 +214,7 @@ async function main() {
   for (const n of names) {
     log(`${n}: ${titles[n]}`)
     const deadline = reclaimable.includes(n) ? reclaimDeadline : start + 7200n
-    ids[n] = await send(steps[n], 'buyer locks 10,000 TUSDC for 100 solar panels', 'buyer',
+    ids[n] = await retrying(() => send(steps[n], 'buyer locks 10,000 TUSDC for 100 solar panels', 'buyer',
       landed(buyer).create_order({
         buyer: buyer.publicKey(),
         supplier: suppliers[n].publicKey(),
@@ -204,7 +229,7 @@ async function main() {
           ruling_window: n === 'H' ? RULING_WINDOW_H : RULING_WINDOW,
           advance_bps: n === 'B' ? 3000 : 0,
         },
-      }))
+      })))
     await send(steps[n], n === 'B' ? 'supplier accepts and is paid the 3,000 advance' : 'supplier accepts', 'supplier',
       landed(suppliers[n]).accept({ order_id: ids[n] }))
     await paidTo(n, n === 'B' ? 3000n : 0n)
@@ -223,12 +248,15 @@ async function main() {
       landed(suppliers[n]).claim_delivery({ order_id: ids[n], line: 0, qty: panels(100), evidence: undefined }))
   const settle = (n: Name, receipt: number, what: string) =>
     send(steps[n], what, 'anyone', landed(receiver).settle_receipt({ order_id: ids[n], receipt }))
+  const collect = (n: Name, amount: string) =>
+    send(steps[n], `supplier collects ${amount}`, 'supplier', landed(suppliers[n]).withdraw({ order_id: ids[n] }))
 
   log('counting deliveries')
   await count('D', 90)
   await dispute('D', 'supplier')
-  await send(steps.D, 'arbiter rules that 95 arrived; supplier is paid 9,500', 'arbiter',
+  await send(steps.D, 'arbiter rules that 95 arrived: 9,500 is the supplier\'s', 'arbiter',
     landed(arbiter).rule({ order_id: ids.D, receipt: 0, qty_final: panels(95) }))
+  await collect('D', '9,500')
   await paidTo('D', 9500n)
 
   await count('F', 90)
@@ -236,8 +264,9 @@ async function main() {
 
   await count('G', 100)
   await dispute('G', 'buyer')
-  await send(steps.G, 'arbiter rules that 80 arrived; supplier is paid 8,000', 'arbiter',
+  await send(steps.G, 'arbiter rules that 80 arrived: 8,000 is the supplier\'s', 'arbiter',
     landed(arbiter).rule({ order_id: ids.G, receipt: 0, qty_final: panels(80) }))
+  await collect('G', '8,000')
   await paidTo('G', 8000n)
 
   await count('A', 100)
@@ -245,32 +274,39 @@ async function main() {
   await count('C', 60)
   await count('E', 105)
   await count('J', 92)
-  steps.J.push({ what: 'supplier closes their TUSDC trustline, so they cannot be paid', by: 'supplier', tx: await trust(suppliers.J, '0') })
+  steps.J.push({ what: 'supplier limits their account to 1 TUSDC, so it cannot take the payment', by: 'supplier', tx: await trust(suppliers.J, '1') })
   await claimDelivery('I')
   await claimDelivery('H')
   await paidTo('H', 0n)
 
   await waitFor((await chainTime()) + DISPUTE_WINDOW, 'the dispute windows and the receiver\'s time to answer to end')
-  await send(steps.H, 'the receiver never answered; arbiter confirms 100 arrived; supplier is paid 10,000', 'arbiter',
+  await send(steps.H, 'the receiver never answered; arbiter confirms 100 arrived: 10,000 is the supplier\'s', 'arbiter',
     landed(arbiter).rule({ order_id: ids.H, receipt: 0, qty_final: panels(100) }))
+  await collect('H', '10,000')
   await paidTo('H', 10000n)
-  await settle('J', 0, 'no dispute in time: 9,200 is the supplier\'s, and waits for them because they cannot be paid')
+  await settle('J', 0, 'no dispute in time: the order settles anyway, and 9,200 waits for the supplier')
   const waiting = (await landed(buyer).get_order({ order_id: ids.J })).result.unwrap()
   check('J: money waiting for the supplier', waiting.unpaid, 9200n * ONE)
-  await settle('A', 0, 'no dispute in time: supplier is paid 10,000')
+  await settle('A', 0, 'no dispute in time: 10,000 is the supplier\'s')
+  await collect('A', '10,000')
   await paidTo('A', 10000n)
-  await settle('B', 0, 'no dispute in time: supplier is paid 6,200 more, 9,200 in total')
+  await settle('B', 0, 'no dispute in time: 6,200 more is the supplier\'s, 9,200 in total')
+  await collect('B', 'the 6,200')
   await paidTo('B', 9200n)
-  await settle('C', 0, 'no dispute in time: supplier is paid 6,000 for the first load')
+  await settle('C', 0, 'no dispute in time: 6,000 for the first load is the supplier\'s')
+  await collect('C', '6,000')
   await paidTo('C', 6000n)
-  await settle('E', 0, 'no dispute in time: supplier is paid for the 100 ordered, not the 105')
+  await settle('E', 0, 'no dispute in time: the supplier has earned the 100 ordered, not the 105')
+  await collect('E', '10,000')
   await paidTo('E', 10000n)
-  await settle('F', 0, 'the arbiter did not answer in time: the count of 90 stands, supplier is paid 9,000')
+  await settle('F', 0, 'the arbiter did not answer in time: the count of 90 stands, 9,000 is the supplier\'s')
+  await collect('F', '9,000')
   await paidTo('F', 9000n)
 
   await count('C', 40)
   await waitFor((await chainTime()) + DISPUTE_WINDOW, "the second load's dispute window to end")
-  await settle('C', 1, 'no dispute in time: supplier is paid the last 4,000')
+  await settle('C', 1, 'no dispute in time: the last 4,000 is the supplier\'s')
+  await collect('C', 'the last 4,000')
   await paidTo('C', 10000n)
 
   // The buyer waits one dispute window past the deadline: that is the supplier's time to claim.
@@ -283,8 +319,8 @@ async function main() {
       landed(buyer).reclaim({ order_id: ids[n] }))
   }
 
-  steps.J.push({ what: 'later, the supplier opens their trustline again', by: 'supplier', tx: await trust(suppliers.J) })
-  await send(steps.J, 'the 9,200 that was waiting is sent to the supplier', 'anyone', landed(receiver).withdraw({ order_id: ids.J }))
+  steps.J.push({ what: 'later, the supplier raises their limit', by: 'supplier', tx: await trust(suppliers.J) })
+  await collect('J', '9,200')
   await paidTo('J', 9200n)
 
   log('checking the final state of every order')
