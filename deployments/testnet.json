@@ -2,20 +2,20 @@
   "network": "testnet",
   "networkPassphrase": "Test SDF Network ; September 2015",
   "rpcUrl": "https://soroban-testnet.stellar.org",
-  "deployedAt": "2026-12-16T15:31:13Z",
-  "commit": "1a61558048a3d8a9de2db22fc535e0084d2890ba",
+  "deployedAt": "2026-12-17T08:41:49Z",
+  "commit": "da7ba9ffd2c9d8152e831feaafa887441ddbdd76",
   "landed": {
-    "contractId": "CDGOYZIZ6CV72TPQ67I2OOSQ4KIXQMXXL6AY7VWI2KUXF2OAUTZ7BEXT",
-    "wasmSha256": "90e55a0ab36c1b294364d60bb492d25f26b4f43a6bbe473fd7845b386a6da4e9"
+    "contractId": "CALRU72LEY6IPZD4YKE2O5CA5E6DPBIZMQDWU3CDUF4DMDZFKMJMSD2N",
+    "wasmSha256": "175d12691f4aecf2e0375a8b58891138eb831f039e492312869190cf20ac5518"
   },
   "faucet": {
-    "contractId": "CCVLZVAXRVWQOSCK625URKORXIUQ3K6AOWQH44WTXT6VVA3CS2D3BFBU",
+    "contractId": "CDEQ7CKVRV4P4APPZU2YCEHA5FRFBXHHFXAFBNR2UODBFIOJPGFNRN7O",
     "wasmSha256": "11eb27e9a21fc4db61051559f1133fc20d41a734e0a0439c7ecd7fe127b3d67e"
   },
   "token": {
-    "contractId": "CBJ6GYFTVJ6QEGPYSSDMUF56GZJSJVUOPWNRM6BLF3YZHU6T6RAQXSXI",
+    "contractId": "CCMW6J2TGCJF35T6GPYU5MEOZNLWP2I2X6ABYCWBH65LBB4A7S7IJ5P3",
     "code": "TUSDC",
-    "issuer": "GAICRAVAKLLSRN4VFWCTFU6E3UVY7CGPLPHDCBER74XCN7TVSI3ZVSTI",
+    "issuer": "GCFXNO4YBC2U4FYFZRK5KKVK5HUSFLLBZHJAOK3EX7MMT7EZETEWPI7I",
     "decimals": 7,
     "note": "A test asset for this demo. It is not USDC and not issued by Circle."
   }
