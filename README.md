@@ -131,6 +131,14 @@ Started 15 December 2026. Done: the contract, its tests, the testnet deployment 
 in demo mode (accounts made in the browser). Not done: connecting your own wallet, and orders with more than one line
 in the app (the contract supports them).
 
+## Documentation
+
+- [`ROADMAP.md`](ROADMAP.md): all remaining work, by phase. **Every contribution updates it**: tick what you finished, add what you found, or say in the description that your change touches no item.
+- [`docs/PRD.md`](docs/PRD.md): what Landed is, who it is for, what it must do, and what could break.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/ARCHITECTURE_ESSENTIALS.md`](docs/ARCHITECTURE_ESSENTIALS.md): the design, and the one-page list of decisions not to break.
+- [`docs/project_structure.md`](docs/project_structure.md): every folder and where new things go.
+- [`AGENTS.md`](AGENTS.md) and [`CLAUDE.md`](CLAUDE.md): how a coding agent works in this repository.
+
 ## Licence
 
 Apache-2.0, see [LICENSE](LICENSE).
