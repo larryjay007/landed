@@ -133,7 +133,7 @@ in the app (the contract supports them).
 
 ## Documentation
 
-- [`ROADMAP.md`](ROADMAP.md): all remaining work, by phase. **Every contribution updates it**: tick what you finished, add what you found, or say in the description that your change touches no item.
+- [`ROADMAP.md`](ROADMAP.md): all remaining work, by phase. **Every contribution updates it**: tick what you finished, add what you found, or say why your change touches no item in a commit message (`Roadmap: none - <reason>`). CI checks this.
 - [`docs/PRD.md`](docs/PRD.md): what Landed is, who it is for, what it must do, and what could break.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/ARCHITECTURE_ESSENTIALS.md`](docs/ARCHITECTURE_ESSENTIALS.md): the design, and the one-page list of decisions not to break.
 - [`docs/project_structure.md`](docs/project_structure.md): every folder and where new things go.

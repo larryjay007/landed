@@ -42,6 +42,8 @@ landed/
   scripts/
     deploy-testnet.sh             deploys the contract, the test token and the faucet; writes deployments/testnet.json
     mutation_check.py             breaks the contract on purpose; every mutation must be caught by a test
+    check_roadmap.py              fails when a contribution neither updates ROADMAP.md nor says why
+    test_check_roadmap.py         its tests, run against throwaway git repositories
     scenarios/                    runs the ten orders on testnet and records every transaction
       run.ts  bindings/  package.json
 
@@ -56,7 +58,7 @@ landed/
     project_structure.md          this file
     ISSUE_PLAN.md                 the phase-by-phase plan for contributor issues (none created)
 
-  .github/workflows/ci.yml        fmt, clippy, tests, wasm build; app tests and build
+  .github/workflows/ci.yml        roadmap check; fmt, clippy, tests, wasm build; app tests and build
 ```
 
 ## Not in Git (by design)

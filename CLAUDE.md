@@ -15,7 +15,8 @@ it must do: `docs/PRD.md`. How it is built: `docs/ARCHITECTURE.md`. Where files 
 `ROADMAP.md` lists all remaining work to reach 100% readiness, by phase. **Every change that
 completes, starts, adds, removes or re-scopes a roadmap item must update `ROADMAP.md` in the same
 commit or pull request.** Tick the item and date it, add the item you discovered, move what you
-deferred. A change that touches no roadmap item says so in its description. If you change a file or
+deferred. A change that touches no roadmap item says why on a line of its own in a commit message:
+`Roadmap: none - <reason>`. CI enforces this with `scripts/check_roadmap.py`. If you change a file or
 folder, update `docs/project_structure.md`; if you change a design decision, update
 `docs/ARCHITECTURE_ESSENTIALS.md` and `docs/ARCHITECTURE.md`; if you change the contract's behaviour,
 update the README's tables and `docs/PRD.md`.
@@ -36,6 +37,10 @@ python3 scripts/mutation_check.py rounding   # only those whose name contains "r
 # app (Node 22+)
 cd app && npm install && npm test && npm run build
 npm --prefix app run demo                    # opens the app in the browser
+
+# ROADMAP.md updated, or a commit says why not (CI runs both)
+python3 scripts/check_roadmap.py origin/main
+python3 -m unittest discover -s scripts
 
 # testnet (needs network; creates fresh accounts)
 cd scripts/scenarios && npm install && npm run scenarios

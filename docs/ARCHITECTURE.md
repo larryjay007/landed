@@ -27,7 +27,7 @@ the contract to act; if the app is wrong or stale, the contract refuses.
 | App | React 19, TypeScript, Vite 8, `@stellar/stellar-sdk 16`, generated contract bindings | no backend; reads and writes the chain directly |
 | App tests | Vitest | pure logic: money formatting, who can do what |
 | Scenario runner | TypeScript (`scripts/scenarios/run.ts`) | runs ten orders on testnet and records every transaction |
-| CI | GitHub Actions: `cargo fmt --check`, `clippy -D warnings`, `cargo test --locked`, `stellar contract build`, app tests and build | actions pinned to a commit SHA; `stellar-cli` pinned by version and SHA-256 |
+| CI | GitHub Actions: the roadmap check, `cargo fmt --check`, `clippy -D warnings`, `cargo test --locked`, `stellar contract build`, app tests and build | actions pinned to a commit SHA; `stellar-cli` pinned by version and SHA-256 |
 | Network | Stellar testnet, public RPC | zero cost |
 
 ## 3. System overview

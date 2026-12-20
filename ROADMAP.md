@@ -5,8 +5,9 @@ Written 20 December 2026, five days after the project started.
 
 > **Rule for every contribution: update this file in the same commit or pull request.**
 > Tick the item you finished and date it, add any item you discovered, and move what you deferred.
-> If your change touches no item here, say so in the description. The same rule is in `CLAUDE.md`
-> and `README.md`.
+> If your change touches no item here, say why on a line of its own in a commit message:
+> `Roadmap: none - <reason>`. CI checks this (`scripts/check_roadmap.py`). The same rule is in
+> `CLAUDE.md` and `README.md`.
 
 ## What "100% ready" means here
 
@@ -58,12 +59,13 @@ Goal: a contributor can understand, run and change the project with no help.
 - [ ] **1.2 (S)** `CONTRIBUTING.md` and a pull request template that asks "ROADMAP.md updated?".
 - [ ] **1.3 (S)** Issue templates (bug, feature).
 - [ ] **1.4 (S)** `SECURITY.md`: how to report a vulnerability privately, what is in scope, and the plain statement that the contract is unaudited and testnet only.
-- [ ] **1.5 (S)** Dependabot for Cargo, npm (two folders) and GitHub Actions.
+- [ ] **1.5 (S)** Dependabot for Cargo, npm (two folders) and GitHub Actions. Its pull requests cannot update this file, so decide how the roadmap check (1.11) treats them.
 - [ ] **1.6 (S)** A dependency policy for the contract: `cargo-deny` configuration and a CI step.
 - [ ] **1.7 (S)** `.editorconfig` and a note on the toolchain versions (Rust, `stellar-cli 30`, Node 22) at the top of the README's "Check it".
 - [ ] **1.8 (S)** A `docs/EVENTS.md` listing each event's fields and when it is emitted, checked against `events.rs`.
 - [ ] **1.9 (S)** Document the Windows and WSL build route for contract contributors.
 - [ ] **1.10 (S)** Review every public function's doc comment; add missing ones.
+- [x] **1.11 (S)** A CI check that every contribution updates this file or says why not. Done 2026-12-20.
 
 ## Phase 2: Contract hardening
 
@@ -128,4 +130,5 @@ Goal: replace assumptions about the user with evidence. **No outreach is planned
 
 Newest first. One line per contribution: date, what changed, which item(s), who or what.
 
+- 2026-12-20: CI now fails when a contribution neither updates this file nor gives a reason (`scripts/check_roadmap.py`, with tests). Items: 1.11 added and done; 1.5 gained a note.
 - 2026-12-20: PRD, architecture, architecture essentials, project structure, `AGENTS.md`, `CLAUDE.md` and this roadmap written; no code changed. Items: baseline set, all others open.

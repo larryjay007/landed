@@ -24,6 +24,25 @@ env:
   STELLAR_CLI_SHA256: "48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f"
 
 jobs:
+  roadmap:
+    name: Roadmap updated
+    # A manual run has no base to compare with.
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the check compares commits, so it needs the history
+      - name: Test the check itself
+        run: python3 -m unittest discover -s scripts
+      - name: ROADMAP.md is updated, or a commit says why not
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 scripts/check_roadmap.py "$BASE" "$HEAD"
+
   contract:
     name: Contract (Rust)
     runs-on: ubuntu-latest
