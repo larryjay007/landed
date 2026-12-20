@@ -1,0 +1,160 @@
+# Architecture
+
+Written 20 December 2026 from the code as built. A one-page version of the decisions an agent
+must not break is [`ARCHITECTURE_ESSENTIALS.md`](ARCHITECTURE_ESSENTIALS.md). The folders are in
+[`project_structure.md`](project_structure.md). What the product must do is in [`PRD.md`](PRD.md).
+
+## 1. The rule that shapes everything
+
+The contract is the only authority over money. The app only shows what the contract allows and asks
+the contract to act; if the app is wrong or stale, the contract refuses.
+
+| Part | Does | Never does |
+|---|---|---|
+| **Contract `landed`** | holds the money; decides who may do what and when; does all arithmetic; emits events | see the goods; decide who is honest; hold an admin key |
+| **Receiver** | records what was counted | move money |
+| **Arbiter** | sets the quantity on a disputed count | split money |
+| **Supplier / buyer** | accept, dispute, claim, cancel, reclaim, collect | change a count |
+| **App** | builds transactions, signs them with the visitor's own keys, mirrors the rules so only possible buttons appear | calculate what is owed (it reads it from the contract) |
+
+## 2. Tech stack
+
+| Layer | Choice | Why |
+|---|---|---|
+| Contract | Rust, `soroban-sdk 30.0.0`, `#![no_std]` | the Soroban standard; protocol 30 |
+| Contract tests | `cargo test`, `proptest` property tests, a mutation script | money logic needs proof it can fail |
+| Token (demo) | a classic asset `TUSDC` with its Soroban wrapper, plus a small faucet contract | a visitor needs test money with no human step |
+| App | React 19, TypeScript, Vite 8, `@stellar/stellar-sdk 16`, generated contract bindings | no backend; reads and writes the chain directly |
+| App tests | Vitest | pure logic: money formatting, who can do what |
+| Scenario runner | TypeScript (`scripts/scenarios/run.ts`) | runs ten orders on testnet and records every transaction |
+| CI | GitHub Actions: `cargo fmt --check`, `clippy -D warnings`, `cargo test --locked`, `stellar contract build`, app tests and build | actions pinned to a commit SHA; `stellar-cli` pinned by version and SHA-256 |
+| Network | Stellar testnet, public RPC | zero cost |
+
+## 3. System overview
+
+```mermaid
+flowchart LR
+  V[Visitor's browser: React app] -->|signs with keys made in the browser| R[Stellar testnet RPC]
+  R --> C[Landed contract]
+  C -->|token calls| T[TUSDC token contract]
+  F[Faucet contract] -->|test money, one claim per address| T
+  V -->|friendbot for XLM| FB[Friendbot]
+  V -->|getEvents, about 7 days| R
+```
+
+There is no server. Everything the app shows is read from the chain.
+
+## 4. The contract
+
+### State machine
+
+```mermaid
+stateDiagram-v2
+  [*] --> Funded: create_order (locks the full value)
+  Funded --> Cancelled: cancel (buyer, before acceptance)
+  Funded --> Accepted: accept (supplier, before accept_by; pays the advance)
+  Accepted --> Accepted: record_receipt / claim_delivery / dispute / rule / settle_receipt / withdraw
+  Accepted --> Closed: everything paid or returned (reclaim, or fully paid with no open count)
+```
+
+A count (receipt) has its own states: `Claimed` (supplier says goods came) or `Pending` (receiver
+counted) then `Disputed` (a party objected) then `Settled` (final).
+
+### Functions
+
+| Function | Who signs | Effect |
+|---|---|---|
+| `create_order` | buyer | locks the full value in the same call; there is no unfunded order |
+| `accept` | supplier | order becomes `Accepted`; advance is set aside for the supplier |
+| `cancel` | buyer | full refund, only before acceptance |
+| `record_receipt` | receiver | records a count for a line |
+| `claim_delivery` | supplier | claims goods the receiver did not record |
+| `answer_claim` | receiver | answers a claim with a count |
+| `dispute` | buyer or supplier | objects to a count within the dispute window |
+| `rule` | arbiter | sets the final quantity of a disputed count |
+| `settle_receipt` | anyone | finalises a count whose window has passed (or a lapsed ruling or claim) |
+| `reclaim` | buyer | takes back what was not earned, after the deadline and the last window |
+| `withdraw` | anyone, pays only the supplier | sends what the supplier has earned and not collected |
+| `get_order`, `get_receipt`, `order_count`, `version` | none | reads |
+
+### Money maths (`math.rs`)
+
+- Quantity is an `i128` in thousandths of a unit (100 bags is `100_000`). Prices are in the token's smallest units per whole unit.
+- `value = floor(qty_milli * price / 1000)`, checked: overflow is an error, never a wrap. Quantities and prices have maximums.
+- Payment is **cumulative**: `payable(line) = floor(min(settled, ordered) * price / 1000)`, and what goes out now is `payable - paid_before`. Rounding happens once, on the running total, so splitting deliveries never loses or gains a base unit. Dust stays with the buyer.
+- An advance is `share(total, bps)`; deliveries pay it off first, so the supplier's total is the larger of the advance and what was earned.
+- **Invariant, true after every call:** `paid + refunded + held == funded`. Money the supplier has earned and not yet collected counts as `paid` and is recorded as `unpaid`.
+
+### Time
+
+All times are ledger seconds. A dispute is allowed while `now < recorded_at + window`; settling is allowed when `now >= recorded_at + window`: the two never overlap and leave no gap. Receipts and acceptance are allowed until the deadline and accept-by; reclaim only after the deadline plus the claim window. Limits: dispute and ruling windows 1 second to 30 days; deadline at most one year ahead; at most 20 lines, 40 counts and 10 claims per order.
+
+### Why `withdraw` is separate from `settle`
+
+Making a count final must never depend on whether the supplier's account can receive money that
+day (no trustline, a low limit, a frozen account). So settling only records what is owed; `withdraw`
+moves it. Scenario J proves a supplier limited to one dollar cannot hold up an order or the buyer's share.
+
+### Storage
+
+Orders and receipts are persistent entries; the id counter is instance storage. Each touch extends
+an entry's life to about 30 days when less than about 6 days remain. An entry nobody touches for
+longer is archived (see the hard questions).
+
+### Events
+
+Fifteen event types, one per state change (`OrderCreated`, `OrderAccepted`, `ReceiptRecorded`,
+`DeliveryClaimed`, `ClaimAnswered`, `ClaimLapsed`, `ReceiptDisputed`, `ReceiptRuled`,
+`RulingLapsed`, `ReceiptSettled`, `Released`, `PaymentWaiting`, `Refunded`, `OrderCancelled`,
+`OrderClosed`), so an indexer can follow the contract.
+
+## 5. The app
+
+- **Pages:** `Home` (the idea, the ten recorded orders), `NewOrder`, `OrderPage` (one order, one control per role, a timeline).
+- **`chain.ts`** is the only file that talks to Stellar. **`actions.ts`** mirrors the contract's rules so the page offers only what will work; the contract still decides. **`money.ts`** formats exact amounts from integers. **`demo.ts`** makes four test accounts in the browser (kept in local storage, tied to the contract's address, never sent anywhere).
+- **Bindings** in `app/src/bindings/` and `scripts/scenarios/bindings/` are generated by `stellar contract bindings typescript`; do not edit them by hand.
+- **History** comes from `getEvents`, which the public RPC keeps for about seven days.
+
+## 6. Architecture decisions
+
+| Decision | Reason | Cost |
+|---|---|---|
+| The receiver, not the contract, decides what arrived | a contract cannot see goods | the buyer and supplier must trust the receiver; the README says so |
+| The arbiter sets a quantity, never money | the contract does the arithmetic; the arbiter cannot overpay | the arbiter is trusted to rule |
+| A silent arbiter lets the receiver's count stand; an unanswered claim pays nothing | nobody's money is locked by silence, and nobody is paid on their own word | a real delivery can go unpaid if everyone ignores the claim |
+| Create and fund are one call | an order cannot exist unfunded | |
+| Cumulative payment, rounding once | no drift when deliveries are split | |
+| Settle and withdraw are separate | a supplier's account cannot block the order | one more call for the supplier |
+| Roles are distinct (supplier is neither receiver nor arbiter; arbiter is a third party) | stops self-dealing | the buyer may still be their own receiver |
+| No admin, no upgrade | nobody can take the money | a bug means a new deployment |
+| No backend | nothing to keep awake or trust | history is limited by RPC retention |
+| Our own test token | demo needs money with no human step | the token is not USDC; stated everywhere |
+
+## 7. Security
+
+Every state-changing function calls `require_auth` for exactly the role allowed, and a test proves
+the refusal for each other role. Arithmetic is checked. There is no admin key. An accounting
+safety net (`Inconsistent`) exists for the impossible case. The contract is **unaudited**.
+
+## 8. Hard questions
+
+### What do you think would break?
+
+- **Expired order entries.** A long-lived order that nobody touches for about a month is archived. The money stays in the token contract and the order can be restored, but the app has no restore step, so its page would fail. Fix: a restore step in the app and a note in the README (roadmap item 2.1).
+- **A token the contract has not met.** Behaviour with a token that has fees, rebasing or issuer controls is untested beyond the frozen-or-limited supplier case.
+- **A client that is slightly ahead of or behind the contract.** The app's `actions.ts` duplicates the contract's rules. If they drift, a button appears that the contract refuses. The refusal is safe and shown in plain words, but the duplication is a risk.
+- **Public infrastructure.** Friendbot, the testnet RPC and the faucet are not ours.
+- **Generated bindings drifting from the deployed contract.** After a redeploy the bindings and `deployments/testnet.json` must be regenerated together; nothing checks that they match.
+- **The one-minute scenario windows.** They prove the logic; they say nothing about whether real people would notice a wrong count in days.
+
+### What edge cases are we missing?
+
+See `PRD.md` section 10. The architectural ones: no way to replace a lost role key; no limit that we found on how many orders one account can open (a spam question, not a money one); no handling of a token that reverts for reasons other than the supplier's account; no multi-token orders.
+
+### What is overengineered?
+
+- The state machine has grown four extra concepts (advance, claim, ruling window, set-aside payment) in four days. Each fixed a real gap found by walking a real import, but together they are the most complex part to audit.
+- The faucet and the test token are demo scaffolding that lives beside the product contract.
+- Two copies of the generated bindings (`app` and `scripts/scenarios`) must be kept in step by hand after every redeploy.
+
+Not overengineered although it looks heavy: the exact maths module, the property test of conservation, and the mutation script.
