@@ -59,12 +59,14 @@ landed/
 
   docs/
     PRD.md                        what the product is, for whom, what it must do
+    images/                       the screenshots the README uses
     ARCHITECTURE.md               the design in full
     ARCHITECTURE_ESSENTIALS.md    the decisions an agent must not break (one page)
     project_structure.md          this file
     ISSUE_PLAN.md                 the phase-by-phase plan for contributor issues (none created)
 
-  .github/workflows/ci.yml        roadmap check; fmt, clippy, tests, wasm build; app tests and build
+  .github/workflows/ci.yml        roadmap check; fmt, clippy, tests, wasm build; verifier tests; app tests and build
+  .github/workflows/pages.yml     builds the app and publishes it on GitHub Pages
 ```
 
 ## Not in Git (by design)

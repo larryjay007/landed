@@ -2,63 +2,327 @@
 
 **Lock the money for an order. Your supplier is paid for exactly what arrives.**
 
-Landed is a Soroban contract on Stellar for importers who pay foreign suppliers in dollar stablecoins. Today that
-usually means sending the money first and hoping the goods come.
+[![CI](https://github.com/larryjay007/landed/actions/workflows/ci.yml/badge.svg)](https://github.com/larryjay007/landed/actions/workflows/ci.yml)
+[![Live demo](https://img.shields.io/badge/demo-live-0f6b45)](https://larryjay007.github.io/landed/)
+![Network](https://img.shields.io/badge/network-Stellar%20testnet-blue)
+![Licence](https://img.shields.io/badge/licence-Apache--2.0-lightgrey)
 
-With Landed, the buyer locks the money for the order. As the goods arrive, a receiver both sides agreed on records
-what was counted, and the contract pays the supplier that quantity times the agreed price. Whatever never arrives
-goes back to the buyer after the deadline.
+### [Open the live demo](https://larryjay007.github.io/landed/)
 
-Example: 100 solar panels at 100 dollars each, so 10,000 is locked. 92 panels arrive. The supplier is paid 9,200
-and the buyer gets 800 back.
+No wallet, no sign-up, nothing to install, no real money. A whole order takes about five minutes.
+
+![The demo's home page](docs/images/1-home.jpg)
+
+## Contents
+
+- [The problem](#the-problem)
+- [How an order works](#how-an-order-works)
+- [Use the demo, step by step](#use-the-demo-step-by-step)
+- [Run it on your machine](#run-it-on-your-machine)
+- [Use the contract from the command line](#use-the-contract-from-the-command-line)
+- [Contract reference](#contract-reference)
+- [See it on testnet](#see-it-on-testnet)
+- [Check our claims](#check-our-claims)
+- [What you have to trust, and what is not solved](#what-you-have-to-trust-and-what-is-not-solved)
+- [Troubleshooting](#troubleshooting)
+- [How the repository is laid out](#how-the-repository-is-laid-out)
+
+## The problem
+
+An importer paying a foreign supplier in dollar stablecoins usually sends the money first and hopes the goods come.
+If 92 panels arrive instead of 100, getting the difference back depends on the supplier's goodwill.
+
+Landed is a Soroban contract that holds the money. The buyer locks it for the order. As goods arrive, a **receiver**
+both sides agreed on records what was counted, and the contract pays the supplier that quantity times the agreed
+price. Whatever never arrives goes back to the buyer after the deadline.
+
+> **Example.** 100 solar panels at 100 dollars each, so 10,000 is locked. 92 panels arrive. The supplier is paid
+> 9,200 and the buyer gets 800 back.
 
 Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail).
 
-## How to run
+## How an order works
 
-With Node 22 or newer, from the root of this repository:
+There are four people in an order.
+
+| Who | In the demo | What they do |
+|---|---|---|
+| **Buyer** | Buyer | Locks the money, may dispute a count that is too high, takes back what did not arrive |
+| **Supplier** | Supplier | Accepts, may dispute a count that is too low, claims an unrecorded delivery, collects |
+| **Receiver** | Store keeper | Counts what arrived. A clearing agent, an inspector, a warehouse |
+| **Arbiter** | Arbiter | Decides a disputed quantity. Cannot move or split money |
+
+```mermaid
+flowchart TD
+    A[Buyer locks the money] --> B{Supplier accepts in time?}
+    B -- no --> C[Buyer cancels and takes it all back]
+    B -- yes --> D[Receiver counts what arrives]
+    D --> E{Disputed within the window?}
+    E -- no --> F[Count is settled]
+    E -- yes --> G[Arbiter sets the quantity]
+    G -- silent --> H[The receiver's count stands]
+    G --> F
+    H --> F
+    F --> I[Supplier collects quantity x price]
+    I --> J[After the deadline, buyer takes back the rest]
+```
+
+The rules that matter:
+
+1. **The buyer locks the money** and names the supplier, the receiver and the arbiter. The order can offer an advance
+   of up to half its value.
+2. **The supplier accepts** before the accept-by time, and is paid the advance if there is one. Until then the buyer
+   can cancel and take everything back.
+3. **The receiver counts what arrives**, in as many loads as it takes.
+4. **Either side can dispute a count** within an agreed window. If neither does, anyone can settle it. Deliveries pay
+   off the advance first, so the supplier's total is the larger of the advance and the value of what arrived, and
+   never more than the order.
+5. **If there is a dispute, the arbiter sets the quantity.** If they say nothing in time, the receiver's count stands,
+   so a silent arbiter cannot lock anyone's money forever.
+6. **If goods arrive and nobody records them, the supplier claims the delivery.** The receiver has a window to answer.
+   If they don't, the arbiter decides. If the arbiter doesn't either, nothing is paid: nobody is paid on their own
+   word.
+7. **The buyer takes back the rest** once the deadline has passed, plus one more window for a late claim.
+8. **Settling and collecting are separate.** Finalising a count never depends on whether the supplier's account can
+   receive money that day. The supplier collects with one call, which anyone may press but which pays only the
+   supplier.
+
+## Use the demo, step by step
+
+Open **<https://larryjay007.github.io/landed/>**. You play all four people in one browser tab by switching tabs on the
+order page.
+
+### 1. Set it up
+
+Press **Try it yourself**, then **Set it up**. The page makes four testnet accounts in your browser and gives the
+buyer test dollars (TUSDC, a test token with no value). It takes about twenty seconds. The keys stay in your browser.
+
+### 2. Place the order (you are the buyer)
+
+Keep the defaults or change them, then press **Lock the money**. "Demo: minutes" gives 4 minutes to deliver, 1 minute
+to dispute a count and 2 minutes for the arbiter.
+
+![Placing an order](docs/images/2-place-an-order.jpg)
+
+### 3. Accept it (supplier)
+
+The page switches you to the supplier. Press **Accept**.
+
+![The supplier accepts](docs/images/3-supplier-accepts.jpg)
+
+### 4. Count what arrived (store keeper)
+
+Type **92** and press **Record the count**.
+
+![The store keeper counts 92](docs/images/4-store-keeper-counts.jpg)
+
+### 5. The dispute window
+
+For one minute the buyer or the supplier can press **Dispute it**. Do nothing to let the count stand.
+
+![Time to dispute](docs/images/5-time-to-dispute.jpg)
+
+### 6. Settle and collect
+
+When the minute is up press **Settle**, then, as the supplier, press **Collect**. The supplier now has 9,200.
+
+![The supplier collects](docs/images/6-collect.jpg)
+
+### 7. Take back the rest (buyer)
+
+When the delivery time and the claim window are over, the buyer presses **Take it back** and receives 800. Every
+amount on the page is read from the contract, and each step links to its transaction on the explorer.
+
+![A finished order](docs/images/7-finished.jpg)
+
+### Other things to try
+
+Place another order and pick one.
+
+| Try | How | What you should see |
+|---|---|---|
+| A dispute | After the store keeper's count, as the supplier or buyer press **Dispute it**, then as the arbiter **Decide** a number | The money follows the arbiter's number |
+| A silent arbiter | Dispute, then wait two minutes without deciding, then **Settle** | The store keeper's count stands |
+| Forgotten delivery | As the supplier use **I delivered, and nobody counted it**, then answer as the store keeper | Paid only if someone other than the supplier confirms |
+| An advance | Choose 30% up front when placing the order | The supplier is paid 3,000 on accepting; deliveries pay it off first |
+| Cancel | Place an order and, before accepting, cancel as the buyer | The buyer gets everything back |
+
+## Run it on your machine
+
+### What you need
+
+| To | You need |
+|---|---|
+| Run the web app and its tests | Node 22 or newer, Git |
+| Run the scenarios and `verify` | Node 22 or newer |
+| Build and test the contract | Rust with the `wasm32v1-none` target, [`stellar-cli`](https://developers.stellar.org/docs/tools/cli) 30.0.1 or newer |
+
+```sh
+git clone https://github.com/larryjay007/landed
+cd landed
+```
+
+### The web app
 
 ```sh
 npm --prefix app run demo
 ```
 
-It installs the app and opens it in your browser. Press **Try it yourself**: the app makes four testnet accounts for
-you (buyer, supplier, store keeper, arbiter), gives the buyer test dollars, and walks you through an order. No wallet,
-no keys, no environment variables. A whole order takes about five minutes, most of it waiting for the deadline.
+It installs the app and opens it in your browser. No environment variables, no keys.
 
-## How an order works
-
-1. **The buyer locks the money** and names the supplier, the receiver and an arbiter. The order can offer the
-   supplier an advance of up to half its value.
-2. **The supplier accepts** before the accept-by time, and is paid the advance if there is one. Until then the buyer
-   can cancel and take everything back.
-3. **The receiver counts what arrives**, in as many loads as it takes.
-4. **Either side can dispute a count** within an agreed window: the supplier if it is too low, the buyer if it is too
-   high. If neither does, anyone can settle it, and the money for that count becomes the supplier's to collect.
-   Deliveries pay off the advance first, so the supplier's total is the larger of the advance and the value of what
-   arrived, and never more than the order.
-5. **If there is a dispute, the arbiter sets the quantity.** They never split money. If they say nothing within the
-   agreed time, the receiver's count stands, so a silent arbiter cannot lock anyone's money forever.
-6. **If goods arrive and nobody records them, the supplier claims the delivery.** The receiver has a window to answer
-   with their count. If they don't, the arbiter decides. If the arbiter doesn't either, nothing is paid: nobody is
-   paid on their own word.
-7. **The buyer takes back the rest** once the deadline has passed, plus one more window for the supplier to claim a
-   late delivery.
-
-The supplier collects what they have earned with one call (anyone can press it for them, it can only go to the
-supplier). Settling never sends them money, so a supplier whose account cannot take the payment that day (no
-trustline, a low limit, frozen by the issuer) cannot hold up the order or the buyer's share.
-
-## See it on testnet
-
-**Check this table against the chain yourself** (Node 22 or newer, about a minute, no keys):
+### The contract
 
 ```sh
-cd scripts/scenarios && npm ci && npm run verify
+rustup target add wasm32v1-none
+cargo test --workspace
+stellar contract build
 ```
 
-It reads every transaction below back from testnet, adds up what the token actually moved, and fails if a figure here
-is not what happened.
+The first compile takes about ten minutes. 100 tests (96 for Landed, 4 for the faucet).
+
+**The build matches the deployed contract.** On 22 December 2026 a fresh clone built with `stellar-cli 30.0.1`
+produced wasm with exactly the hashes recorded in [`deployments/testnet.json`](deployments/testnet.json), so what you
+read here is what runs on testnet. `stellar contract build` prints the hash; compare it yourself.
+
+On Windows, build the contract inside WSL: a native `cargo test` fails to link.
+
+## Use the contract from the command line
+
+You do not need the web app. This places one order against the deployed contract with `stellar-cli`. It takes about
+seven minutes, most of it waiting for the time limits. The commands use a POSIX shell (Linux, macOS or WSL).
+
+**1. Four accounts, funded by friendbot.**
+
+```sh
+for who in buyer supplier keeper arbiter; do
+  stellar keys generate $who --network testnet --fund
+done
+
+LANDED=CALRU72LEY6IPZD4YKE2O5CA5E6DPBIZMQDWU3CDUF4DMDZFKMJMSD2N
+TOKEN=CCMW6J2TGCJF35T6GPYU5MEOZNLWP2I2X6ABYCWBH65LBB4A7S7IJ5P3
+FAUCET=CDEQ7CKVRV4P4APPZU2YCEHA5FRFBXHHFXAFBNR2UODBFIOJPGFNRN7O
+ASSET=TUSDC:GCFXNO4YBC2U4FYFZRK5KKVK5HUSFLLBZHJAOK3EX7MMT7EZETEWPI7I
+```
+
+If you already have keys with these names, use different names.
+
+**2. Let the buyer and supplier hold the test token, and give the buyer some.**
+
+```sh
+stellar tx new change-trust --source-account buyer    --line $ASSET --network testnet
+stellar tx new change-trust --source-account supplier --line $ASSET --network testnet
+stellar contract invoke --id $FAUCET --source-account buyer --network testnet -- claim --to buyer
+```
+
+**3. Lock the money** for 100 panels at 100 TUSDC. Quantities are in thousandths of a unit, so 100 panels is
+`100000`. Prices are per whole unit in the token's smallest unit (7 decimals), so 100 TUSDC is `1000000000`.
+
+```sh
+DEADLINE=$(($(date +%s) + 300))
+ORDER=$(stellar contract invoke --id $LANDED --source-account buyer --network testnet -- create_order \
+  --buyer buyer --supplier supplier --receiver keeper --arbiter arbiter --token $TOKEN \
+  --lines '[{"label":"Solar panel, 550 W","qty_ordered":"100000","unit_price":"1000000000"}]' \
+  --terms "{\"deadline\":$DEADLINE,\"accept_by\":$DEADLINE,\"dispute_window\":60,\"ruling_window\":60,\"advance_bps\":0}" | tr -d '"')
+echo "order $ORDER"
+```
+
+**4. Accept, count 92, wait out the dispute window, settle and collect.**
+
+```sh
+stellar contract invoke --id $LANDED --source-account supplier --network testnet -- accept --order_id $ORDER
+RECEIPT=$(stellar contract invoke --id $LANDED --source-account keeper --network testnet -- record_receipt --order_id $ORDER --line 0 --qty 92000)
+sleep 75
+stellar contract invoke --id $LANDED --source-account keeper --network testnet -- settle_receipt --order_id $ORDER --receipt $RECEIPT
+stellar contract invoke --id $LANDED --source-account supplier --network testnet -- withdraw --order_id $ORDER
+```
+
+**5. After the deadline and the claim window, take back the rest, and read the order.**
+
+```sh
+sleep $((DEADLINE + 75 - $(date +%s)))
+stellar contract invoke --id $LANDED --source-account buyer --network testnet -- reclaim --order_id $ORDER
+stellar contract invoke --id $LANDED --source-account buyer --network testnet -- get_order --order_id $ORDER
+```
+
+The order shows `paid` 9,200 and `refunded` 800 (in smallest units: `92000000000` and `8000000000`).
+
+## Contract reference
+
+Contract source: [`contracts/landed/src`](contracts/landed/src). Addresses:
+
+| Contract | Testnet address |
+|---|---|
+| Landed | [`CALRU72LEY6IPZD4YKE2O5CA5E6DPBIZMQDWU3CDUF4DMDZFKMJMSD2N`](https://stellar.expert/explorer/testnet/contract/CALRU72LEY6IPZD4YKE2O5CA5E6DPBIZMQDWU3CDUF4DMDZFKMJMSD2N) |
+| TUSDC, the test token (not USDC, not Circle's) | [`CCMW6J2TGCJF35T6GPYU5MEOZNLWP2I2X6ABYCWBH65LBB4A7S7IJ5P3`](https://stellar.expert/explorer/testnet/contract/CCMW6J2TGCJF35T6GPYU5MEOZNLWP2I2X6ABYCWBH65LBB4A7S7IJ5P3) |
+| Faucet for the test token | [`CDEQ7CKVRV4P4APPZU2YCEHA5FRFBXHHFXAFBNR2UODBFIOJPGFNRN7O`](https://stellar.expert/explorer/testnet/contract/CDEQ7CKVRV4P4APPZU2YCEHA5FRFBXHHFXAFBNR2UODBFIOJPGFNRN7O) |
+
+### Functions
+
+| Function | Who signs | What it does |
+|---|---|---|
+| `create_order(buyer, supplier, receiver, arbiter, token, lines, terms)` | buyer | Locks the full value and returns the order id |
+| `accept(order_id)` | supplier | Accepts the terms; pays the advance if any |
+| `cancel(order_id)` | buyer | Before acceptance: returns everything |
+| `record_receipt(order_id, line, qty, evidence)` | receiver | Records a count; returns its number |
+| `claim_delivery(order_id, line, qty, evidence)` | supplier | Says goods arrived that nobody recorded |
+| `answer_claim(order_id, receipt, qty)` | receiver | Answers a claim with their own count |
+| `dispute(order_id, receipt, by)` | buyer or supplier | Sends a count to the arbiter |
+| `rule(order_id, receipt, qty_final)` | arbiter | Sets the quantity of a disputed count |
+| `settle_receipt(order_id, receipt)` | anyone | Makes a count final once its window has passed |
+| `withdraw(order_id)` | anyone | Sends the supplier what is waiting for them, and only to them |
+| `reclaim(order_id)` | buyer | After the deadline: returns what did not arrive |
+| `get_order(order_id)`, `get_receipt(order_id, receipt)`, `order_count()`, `version()` | nobody | Read |
+
+`evidence` is an optional 32-byte fingerprint, for example the SHA-256 of a photo. The file itself stays off chain.
+
+**Order status:** `Funded` (waiting for the supplier), `Accepted`, `Closed` (all paid or returned), `Cancelled`.
+
+**Limits:** 20 lines, 64-byte labels, 40 counts and 10 claims per order, dispute and ruling windows of 1 second to 30
+days, a deadline at most one year ahead, an advance of at most 50%.
+
+**Events** carry the order id, so a page or an indexer can rebuild an order's history:
+`order_created`, `order_accepted`, `order_cancelled`, `receipt_recorded`, `delivery_claimed`, `claim_answered`,
+`claim_lapsed`, `receipt_disputed`, `receipt_settled`, `receipt_ruled`, `ruling_lapsed`, `released`,
+`payment_waiting`, `refunded`, `order_closed`.
+
+<details>
+<summary><b>All 29 error codes</b> (a refused call changes nothing)</summary>
+
+| Code | Name | Meaning |
+|---:|---|---|
+| 1 | NoSuchOrder | No order has this id |
+| 2 | NoSuchReceipt | The order has no receipt with this number |
+| 3 | NoSuchLine | The order has no line with this number |
+| 4 | BadRoles | Two roles that must be different people are one address |
+| 5 | BadLines | No lines, too many, or a bad label, quantity or price |
+| 6 | BadDeadline | Not in the future, or more than a year away |
+| 7 | BadDisputeWindow | Shorter than a second or longer than 30 days |
+| 8 | BadQuantity | Zero, negative or too large |
+| 9 | WrongStatus | The order is not in a state that allows this |
+| 10 | DeadlinePassed | Too late |
+| 11 | DeadlineNotReached | Too early to reclaim |
+| 12 | WrongReceiptState | The receipt is not in a state that allows this |
+| 13 | DisputeWindowClosed | Too late to dispute |
+| 14 | TooManyReceipts | The order is full |
+| 15 | ReceiptsOpen | A count is still open |
+| 16 | Overflow | A figure overflowed; refused rather than wrapped |
+| 17 | Inconsistent | Stored figures disagree; should never happen |
+| 18 | DisputeWindowOpen | Can still be disputed, so cannot be settled yet |
+| 19 | BadAcceptBy | Not in the future, or after the deadline |
+| 20 | BadAdvance | More than half the order |
+| 21 | AcceptByPassed | Too late to accept |
+| 22 | BadRulingWindow | Shorter than a second or longer than 30 days |
+| 23 | RulingWindowOpen | The arbiter still has time |
+| 24 | RulingWindowClosed | The arbiter's time is over |
+| 25 | NotAParty | Only the buyer or supplier can dispute |
+| 26 | ClaimOpen | This line already has an open claim |
+| 27 | ResponseWindowOpen | The receiver still has time to answer |
+| 28 | ResponseWindowClosed | The receiver's time to answer is over |
+| 29 | TooManyClaims | The order holds as many claims as it can |
+
+</details>
+
+## See it on testnet
 
 These ten orders ran as real transactions on Stellar testnet on 22 December 2026. Each is for 100 panels at
 100 TUSDC (a test token), with synthetic data.
@@ -77,56 +341,27 @@ These ten orders ran as real transactions on Stellar testnet on 22 December 2026
 | J | 92 arrive, supplier's account is limited to 1 dollar that day, they collect later | 9,200 | 800 |
 
 Every step of each one, with its transaction hash, is in
-[deployments/scenarios.json](deployments/scenarios.json). Put a hash after
+[deployments/scenarios.json](deployments/scenarios.json) and on the demo's home page. Put a hash after
 `https://stellar.expert/explorer/testnet/tx/` to see it.
 
-| Contract | Testnet address |
-|---|---|
-| Landed | [`CALRU72LEY6IPZD4YKE2O5CA5E6DPBIZMQDWU3CDUF4DMDZFKMJMSD2N`](https://stellar.expert/explorer/testnet/contract/CALRU72LEY6IPZD4YKE2O5CA5E6DPBIZMQDWU3CDUF4DMDZFKMJMSD2N) |
-| TUSDC, the test token (not USDC, not Circle's) | [`CCMW6J2TGCJF35T6GPYU5MEOZNLWP2I2X6ABYCWBH65LBB4A7S7IJ5P3`](https://stellar.expert/explorer/testnet/contract/CCMW6J2TGCJF35T6GPYU5MEOZNLWP2I2X6ABYCWBH65LBB4A7S7IJ5P3) |
-| Faucet for the test token | [`CDEQ7CKVRV4P4APPZU2YCEHA5FRFBXHHFXAFBNR2UODBFIOJPGFNRN7O`](https://stellar.expert/explorer/testnet/contract/CDEQ7CKVRV4P4APPZU2YCEHA5FRFBXHHFXAFBNR2UODBFIOJPGFNRN7O) |
+## Check our claims
 
-## Check it
+Nothing here asks you to take our word.
 
-**The contract's tests** (Rust with the `wasm32v1-none` target):
+| Claim | Check it with | Takes |
+|---|---|---|
+| The table above is what happened on chain | `cd scripts/scenarios && npm ci && npm run verify` | about a minute |
+| The ten scenarios work today | `cd scripts/scenarios && npm ci && npm run scenarios` | about twenty minutes |
+| The contract behaves as described | `cargo test --workspace` | ten minutes the first time |
+| The tests notice when the contract is broken | `python3 scripts/mutation_check.py` (55 deliberate breakages; fails if any goes unnoticed) | long |
+| The app's logic | `cd app && npm ci && npm test` | under a minute |
+| The deployed code is this code | `stellar contract build` and compare the wasm hashes | ten minutes |
 
-```sh
-cargo test --workspace
-```
+`verify` reads every recorded transaction back from testnet, adds up what the token actually moved, and fails if the
+buyer's lock, the supplier's money or the buyer's refund differs from the table. `scenarios` makes fresh accounts,
+runs all ten, checks every balance, and rewrites `deployments/scenarios.json` with your transactions.
 
-They cover every scenario above, who must sign each call, the exact second each time limit starts and ends, and a
-property test that money is conserved over random sequences of deliveries, disputes and rulings.
-
-**The app's tests:**
-
-```sh
-cd app
-npm install
-npm test
-```
-
-**The ten scenarios, yourself, on testnet** (Node 22 or newer, about twenty minutes, no keys or setup):
-
-```sh
-cd scripts/scenarios
-npm install
-npm run scenarios
-```
-
-It makes fresh accounts, runs all ten, checks every balance against the chain and rewrites
-`deployments/scenarios.json` with your transactions.
-
-**Your own deployment** (stellar-cli 30): `bash scripts/deploy-testnet.sh`
-
-**Testnet storage fees.** On 22 December 2026 testnet's total stored data passed the network's 7 GB target and
-storage rent rose about two hundred times. The contracts in the table above had their rent paid ahead that day, so the
-demo and the scenarios work from any new account. While fees stay this high, `deploy-testnet.sh` may fail: uploading
-new code costs more than an ordinary transaction can carry. To top up the deployed contracts (no keys, test money
-only):
-
-```sh
-cd scripts/scenarios && npm ci && npm run keep-alive
-```
+CI runs the Rust checks, the app's tests and build, the verifier's tests and a check that the roadmap is kept current.
 
 ## What you have to trust, and what is not solved
 
@@ -144,18 +379,48 @@ cd scripts/scenarios && npm ci && npm run keep-alive
   something we have verified.
 - **Testnet only, unaudited.** Do not use it with real money.
 
-## Status
+**Not built yet:** connecting your own wallet, orders with more than one line in the app (the contract supports 20),
+restoring an order whose storage has expired, and history older than the RPC keeps events (about seven days).
+[`ROADMAP.md`](ROADMAP.md) lists everything that is left.
 
-Started 15 December 2026. Done: the contract, its tests, the testnet deployment and scenarios above, and the web app
-in demo mode (accounts made in the browser). Not done: connecting your own wallet, and orders with more than one line
-in the app (the contract supports them).
+## Troubleshooting
 
-## Documentation
+| You see | What it means | Do this |
+|---|---|---|
+| "charging unusually high storage fees" | Testnet's storage is over its target, so fees are very high | Try later; the ten recorded orders can still be opened |
+| "testnet faucet is not answering" | Friendbot is busy | Wait a minute and press the button again |
+| A button says to wait a few seconds | A time window has not passed on the chain's clock yet | Wait; the chain closes a ledger about every five seconds |
+| `verify` says testnet does not know a transaction | Testnet was reset | `npm run scenarios`, then `npm run verify` |
+| `cargo test` fails to link on Windows | Native Windows toolchain limit | Build in WSL |
+| `soroban-sdk` refuses to build | `stellar-cli` is older than 30.0.1 | Upgrade `stellar-cli` |
 
-- [`ROADMAP.md`](ROADMAP.md): all remaining work, by phase. **Every contribution updates it**: tick what you finished, add what you found, or say why your change touches no item in a commit message (`Roadmap: none - <reason>`). CI checks this.
+**About testnet storage fees.** On 22 December 2026 testnet's total stored data passed the network's 7 GB target and
+storage rent rose about two hundred times. The contracts in the reference above had their rent paid ahead that day, so
+the demo works from any new account. While fees stay this high, deploying your own copy
+(`bash scripts/deploy-testnet.sh`) may fail, because uploading new code costs more than an ordinary transaction can
+carry. To top up the deployed contracts (no keys, test money only):
+
+```sh
+cd scripts/scenarios && npm ci && npm run keep-alive
+```
+
+## How the repository is laid out
+
+| Path | What is there |
+|---|---|
+| [`contracts/landed`](contracts/landed) | The escrow contract and its tests |
+| [`contracts/faucet`](contracts/faucet) | Demo-only test-token faucet |
+| [`app`](app) | The web app (React, TypeScript, Vite); no backend |
+| [`scripts`](scripts) | Deploy, scenarios, `verify`, `keep-alive`, mutation check |
+| [`deployments`](deployments) | Contract addresses, wasm hashes, recorded transactions |
+| [`docs`](docs) | Design and product documents |
+
+**Documentation**
+
 - [`docs/PRD.md`](docs/PRD.md): what Landed is, who it is for, what it must do, and what could break.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/ARCHITECTURE_ESSENTIALS.md`](docs/ARCHITECTURE_ESSENTIALS.md): the design, and the one-page list of decisions not to break.
 - [`docs/project_structure.md`](docs/project_structure.md): every folder and where new things go.
+- [`ROADMAP.md`](ROADMAP.md): all remaining work, by phase. **Every contribution updates it**: tick what you finished, add what you found, or say why your change touches no item in a commit message (`Roadmap: none - <reason>`). CI checks this.
 - [`AGENTS.md`](AGENTS.md) and [`CLAUDE.md`](CLAUDE.md): how a coding agent works in this repository.
 
 ## Licence

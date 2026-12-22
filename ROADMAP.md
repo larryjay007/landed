@@ -40,11 +40,11 @@ Status key: `[x]` done (dated), `[ ]` not started, `[~]` started. **Size:** S un
 
 Goal: a judge who clones the repository sees a working, honest, checkable project.
 
-- [ ] **0.1 (M)** A hosted link to the app (free static hosting), added to the README and the repository's homepage field. Done when: the link opens the app and a visitor completes scenario B in the browser.
-- [ ] **0.2 (S)** Make the repository description say what is true: the demo uses a test token, not USDC. Done when: the description and the README agree.
-- [ ] **0.3 (S)** Add topics to the repository (soroban, stellar, escrow, rust, smart-contracts).
+- [x] **0.1 (M)** A hosted link to the app (free static hosting), added to the README and the repository's homepage field. Done when: the link opens the app and a visitor completes scenario B in the browser. Done 2026-12-22: <https://larryjay007.github.io/landed/>; a 100-ordered, 92-counted order was completed on it.
+- [x] **0.2 (S)** Make the repository description say what is true: the demo uses a test token, not USDC. Done when: the description and the README agree. Done 2026-12-22.
+- [x] **0.3 (S)** Add topics to the repository (soroban, stellar, escrow, rust, smart-contracts). Done 2026-12-22.
 - [x] **0.4 (M)** `npm run verify` (in `scripts/scenarios`): one command that re-reads the recorded scenarios from testnet and checks every figure in the README's table (FR-17). Done when: it passes, and changing a number in the README makes it fail. Done 2026-12-22.
-- [ ] **0.5 (S)** A fresh-clone test as a stranger: Linux/WSL and Windows, following only the README. Record what failed.
+- [~] **0.5 (S)** A fresh-clone test as a stranger: Linux/WSL and Windows, following only the README. Record what failed. 2026-12-22: fresh clone on Windows installs, tests and builds the app; fresh clone in WSL passes fmt, clippy and 100 tests and builds wasm identical to the deployed hashes. Left: a fresh-clone run of the scenarios.
 - [ ] **0.6 (S)** Re-run `npm run scenarios` once more from the final commit; commit the output; confirm the README table matches.
 - [ ] **0.7 (S)** Tag `v0.1.0` and write `CHANGELOG.md`.
 - [ ] **0.8 (S)** Feature freeze on 27 December: after that, only fixes found by 0.5.
@@ -133,6 +133,7 @@ Goal: replace assumptions about the user with evidence. **No outreach is planned
 
 Newest first. One line per contribution: date, what changed, which item(s), who or what.
 
+- 2026-12-22: the app is published on GitHub Pages; the README is a full usage guide with screenshots, command-line steps and a contract reference. Items: 0.1, 0.2, 0.3 done, 0.5 started.
 - 2026-12-22: testnet rent spike broke every order; added `keep-alive` (fee-bump rent prepayment) and a plain message in the app. Items: 4.7 added and done, 4.8 and 4.9 added.
 - 2026-12-22: `npm run verify` re-reads the ten scenarios from testnet and checks the README's figures; its checks are tested in CI. Items: 0.4 done.
 - 2026-12-20: CI now fails when a contribution neither updates this file nor gives a reason (`scripts/check_roadmap.py`, with tests). Items: 1.11 added and done; 1.5 gained a note.
