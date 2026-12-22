@@ -12,6 +12,7 @@ import {
 } from '../chain'
 import { loadCast, roleNames, roles } from '../demo'
 import { formatMoney, formatQty, parseQty } from '../money'
+import { readable } from '../errors'
 
 /**
  * A ledger closes about every five seconds, so a button that opens at time T is shown a few
@@ -59,7 +60,7 @@ export function OrderPage({ id }: { id: number }) {
       setData(await loadOrder(id))
       setLoadError('')
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : String(e))
+      setLoadError(readable(e))
       return
     }
     // Not awaited: history is extra and slower to read, and buttons should not wait for it.
@@ -121,7 +122,7 @@ export function OrderPage({ id }: { id: number }) {
           break
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(readable(e))
     }
     await refresh()
     setBusy(false)

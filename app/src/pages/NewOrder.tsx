@@ -2,6 +2,7 @@ import { type FormEvent, useState } from 'react'
 import { createOrder, tokenCode } from '../chain'
 import { type Cast, forgetCast, loadCast, makeCast } from '../demo'
 import { formatMoney, lineValue, parseMoney, parseQty } from '../money'
+import { readable } from '../errors'
 
 const timings = {
   demo: { name: 'Demo: minutes', deadlineIn: 240, disputeWindow: 60, rulingWindow: 120 },
@@ -36,7 +37,7 @@ export function NewOrder() {
     try {
       setCast(await makeCast(setBusy))
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(readable(e))
     } finally {
       setBusy('')
     }
@@ -64,7 +65,7 @@ export function NewOrder() {
       })
       location.hash = `#/order/${id}`
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(readable(e))
       setBusy('')
     }
   }
