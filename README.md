@@ -22,7 +22,10 @@ clearing agent or inspector who counts the goods. It suits goods you can count: 
 
 ### [Open the live demo](https://larryjay007.github.io/landed/)
 
-No wallet, no sign-up, nothing to install, no real money. A whole order takes about five minutes.
+**Right now this is a demo.** You don't need your own wallet: the page makes four test accounts in your browser and
+signs each step with them, so one person can try every role in about five minutes, with no real money. Each step is
+still a real, signed transaction on Stellar testnet. **Using your own wallet is not built yet**; it is planned
+([roadmap 3.1](ROADMAP.md#phase-3-the-app)), and real use will need it.
 
 ![The demo's home page](docs/images/1-home.jpg)
 

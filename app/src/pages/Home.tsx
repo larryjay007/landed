@@ -42,7 +42,7 @@ export function Home() {
           <a className="button primary" href="#/try">
             Try it yourself
           </a>
-          <span className="hint">No wallet, no sign-up, about five minutes. Test money only.</span>
+          <span className="hint">Demo for now: the page signs with test accounts, so you need no wallet yet. About five minutes, test money only.</span>
         </div>
       </section>
 

@@ -80,7 +80,7 @@ export function NewOrder() {
         </p>
         <p className="muted">
           This makes four Stellar testnet accounts in your browser and gives the buyer test dollars. It takes about
-          twenty seconds. No wallet, nothing to install, no real money.
+          twenty seconds. In this demo the page signs for them; using your own wallet is not built yet. No real money.
         </p>
         <button className="button primary" onClick={setUp} disabled={!!busy}>
           {busy || 'Set it up'}
