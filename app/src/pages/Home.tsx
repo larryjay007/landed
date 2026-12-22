@@ -40,9 +40,15 @@ export function Home() {
         </div>
         <div className="actions">
           <a className="button primary" href="#/try">
-            Try it yourself
+            Try the demo
           </a>
-          <span className="hint">Demo for now: the page signs with test accounts, so you need no wallet yet. About five minutes, test money only.</span>
+          <a className="button" href="#/wallet">
+            Use your own wallet
+          </a>
+          <span className="hint">
+            The demo signs with test accounts, so it needs no wallet: one person plays all four, in about five minutes.
+            With your own wallet, four people use their own accounts. Test money only.
+          </span>
         </div>
       </section>
 

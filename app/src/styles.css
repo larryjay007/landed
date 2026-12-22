@@ -648,3 +648,42 @@ select {
     transition: none;
   }
 }
+
+.prepare {
+  background: var(--blue-soft);
+  border-radius: 10px;
+  padding: 4px 14px 14px;
+  margin: 12px 0;
+}
+
+.warning {
+  background: var(--amber-soft);
+  color: var(--amber);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+
+.terms {
+  margin: 20px 0;
+}
+
+.terms summary {
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+
+.terms dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 0 0 12px;
+}
+
+.terms dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.terms dd {
+  margin: 0;
+}

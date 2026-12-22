@@ -1,8 +1,10 @@
 import { type FormEvent, useState } from 'react'
-import { createOrder, tokenCode } from '../chain'
+import { createOrder, signerFor, tokenCode } from '../chain'
 import { type Cast, forgetCast, loadCast, makeCast } from '../demo'
-import { formatMoney, lineValue, parseMoney, parseQty } from '../money'
+import { formatMoney } from '../money'
 import { readable } from '../errors'
+import { readLine } from '../terms'
+import { useAccount } from './Wallet'
 
 const timings = {
   demo: { name: 'Demo: minutes', deadlineIn: 240, disputeWindow: 60, rulingWindow: 120 },
@@ -20,17 +22,14 @@ export function NewOrder() {
   const [advanceBps, setAdvanceBps] = useState(0)
   const [timing, setTiming] = useState<keyof typeof timings>('demo')
 
-  const qty = parseQty(qtyText)
-  const price = parseMoney(priceText)
-  const total = qty && price ? lineValue(qty, price) : null
-  const labelBytes = new TextEncoder().encode(label.trim()).length
+  const [account] = useAccount(cast?.buyer.publicKey() ?? '')
 
-  let problem = ''
-  if (labelBytes === 0) problem = 'Say what you are buying.'
-  else if (labelBytes > 64) problem = 'Keep the description under 64 characters.'
-  else if (!qty) problem = 'The quantity must be a number above zero, with up to 3 decimals.'
-  else if (!price) problem = 'The price must be a number above zero, with up to 7 decimals.'
-  else if (!total) problem = 'This order is worth too little to lock.'
+  const line = readLine(label, qtyText, priceText)
+  const { qty, price, total } = line
+
+  let problem = line.problem
+  if (!problem && account && total! > account.balance)
+    problem = `The demo buyer has ${formatMoney(account.balance)} ${tokenCode} left. Lower the amount, or start over with new accounts.`
 
   async function setUp() {
     setError('')
@@ -50,7 +49,7 @@ export function NewOrder() {
     setBusy('Locking the money on Stellar…')
     try {
       const t = timings[timing]
-      const id = await createOrder(cast.buyer, {
+      const id = await createOrder(signerFor(cast.buyer), {
         buyer: cast.buyer.publicKey(),
         supplier: cast.supplier.publicKey(),
         receiver: cast.receiver.publicKey(),
@@ -59,6 +58,7 @@ export function NewOrder() {
         qty,
         price,
         advanceBps,
+        acceptIn: t.deadlineIn,
         deadlineIn: t.deadlineIn,
         disputeWindow: t.disputeWindow,
         rulingWindow: t.rulingWindow,
@@ -80,12 +80,15 @@ export function NewOrder() {
         </p>
         <p className="muted">
           This makes four Stellar testnet accounts in your browser and gives the buyer test dollars. It takes about
-          twenty seconds. In this demo the page signs for them; using your own wallet is not built yet. No real money.
+          twenty seconds. In this demo the page signs for them, so you need no wallet. No real money.
         </p>
         <button className="button primary" onClick={setUp} disabled={!!busy}>
           {busy || 'Set it up'}
         </button>
         {error && <p className="error">{error}</p>}
+        <p className="fine">
+          Have a testnet wallet? <a href="#/wallet">Use your own wallet instead</a>.
+        </p>
       </div>
     )
 

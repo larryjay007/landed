@@ -4,7 +4,7 @@
  */
 import { Keypair } from '@stellar/stellar-sdk'
 import type { Role } from './actions'
-import { claimTestDollars, fundFromFriendbot, landedId, openTrustline } from './chain'
+import { claimTestDollars, fundFromFriendbot, landedId, openTrustline, signerFor } from './chain'
 
 export type Cast = Record<Role, Keypair>
 
@@ -36,11 +36,11 @@ export function forgetCast() {
 export async function makeCast(progress: (message: string) => void): Promise<Cast> {
   const cast = Object.fromEntries(roles.map((role) => [role, Keypair.random()])) as Cast
   progress('Making four test accounts…')
-  await Promise.all(roles.map((role) => fundFromFriendbot(cast[role])))
+  await Promise.all(roles.map((role) => fundFromFriendbot(cast[role].publicKey())))
   progress('Letting the buyer and the supplier hold test dollars…')
-  await Promise.all([openTrustline(cast.buyer), openTrustline(cast.supplier)])
+  await Promise.all([openTrustline(signerFor(cast.buyer)), openTrustline(signerFor(cast.supplier))])
   progress('Giving the buyer 100,000 test dollars…')
-  await claimTestDollars(cast.buyer)
+  await claimTestDollars(signerFor(cast.buyer))
   // Saved only once everything worked, so a half-made set is never reused.
   localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(roles.map((r) => [r, cast[r].secret()]))))
   return cast

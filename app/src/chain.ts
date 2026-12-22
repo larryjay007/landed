@@ -15,6 +15,8 @@ import deployment from '../../deployments/testnet.json'
 import { Client as Faucet } from './bindings/faucet'
 import { Client as Landed, type Order, type Receipt } from './bindings/landed'
 import type { OrderView, ReceiptView } from './actions'
+import { refusals, tokenRefusal } from './errors'
+import { parseMoney } from './money'
 
 ;(globalThis as { Buffer?: unknown }).Buffer ??= Buffer
 
@@ -28,35 +30,18 @@ const server = new rpc.Server(rpcUrl)
 export const txLink = (hash: string) => `https://stellar.expert/explorer/testnet/tx/${hash}`
 export const contractLink = `https://stellar.expert/explorer/testnet/contract/${landedId}`
 
-/** The contract's error names, in words. */
-const refusals: Record<string, string> = {
-  NoSuchOrder: 'There is no order with that number.',
-  BadRoles: 'The supplier cannot also count or judge their own delivery, and the arbiter must be someone else.',
-  BadLines: 'Check the item, the quantity and the price.',
-  WrongStatus: 'The order has moved on, so this is no longer possible. The page will refresh.',
-  DeadlinePassed: 'The deadline for this has passed.',
-  DeadlineNotReached: 'It is too early to take the money back.',
-  WrongReceiptState: 'This count has moved on, so this is no longer possible. The page will refresh.',
-  DisputeWindowClosed: 'The time to dispute this count is over.',
-  DisputeWindowOpen: 'This count can still be disputed. Wait a few seconds and try again.',
-  ReceiptsOpen: 'A count is still open. It has to be settled first.',
-  AcceptByPassed: 'The time to accept this order is over.',
-  RulingWindowOpen: 'The arbiter still has time to decide. Wait a few seconds and try again.',
-  RulingWindowClosed: 'The arbiter’s time to decide is over.',
-  ClaimOpen: 'The supplier has already claimed a delivery on this line. That claim has to be answered first.',
-  ResponseWindowOpen: 'The store keeper still has time to answer. Wait a few seconds and try again.',
-  ResponseWindowClosed: 'The store keeper’s time to answer is over. It is with the arbiter now.',
-  TooManyReceipts: 'This order already holds as many counts as it can.',
-  TooManyClaims: 'This order already holds as many claims as it can.',
+/** An account and its way of signing: a demo key, or the visitor's own wallet. */
+export interface Signer {
+  publicKey: string
+  signTransaction: contract.SignTransaction
 }
 
-const signerFor = (key: Keypair) => ({
+export const signerFor = (key: Keypair): Signer => ({
   publicKey: key.publicKey(),
-  ...contract.basicNodeSigner(key, networkPassphrase),
+  signTransaction: contract.basicNodeSigner(key, networkPassphrase).signTransaction,
 })
 
-const landed = (key?: Keypair) =>
-  new Landed({ contractId: landedId, rpcUrl, networkPassphrase, ...(key ? signerFor(key) : {}) })
+const landed = (signer?: Signer) => new Landed({ contractId: landedId, rpcUrl, networkPassphrase, ...signer })
 
 export interface OrderData {
   id: number
@@ -109,6 +94,12 @@ class FailedOnChain extends Error {
 }
 
 async function send<T>(assembled: contract.AssembledTransaction<contract.Result<T>>): Promise<T> {
+  // A refusal by the token must be read first: `result` would take its number for one of ours.
+  const simulation = assembled.simulation
+  if (simulation && rpc.Api.isSimulationError(simulation)) {
+    const words = tokenRefusal(simulation.error, simulation.events, assembled.options.contractId)
+    if (words) throw new Error(words)
+  }
   const simulated = assembled.result
   if (simulated.isErr()) throw new Error(refusals[simulated.unwrapErr().message] ?? simulated.unwrapErr().message)
   const sent = await assembled.signAndSend()
@@ -127,29 +118,32 @@ export interface NewOrder {
   qty: bigint
   price: bigint
   advanceBps: number
+  /** Seconds from now that the supplier has to accept. Never longer than the deadline. */
+  acceptIn: number
   deadlineIn: number
   disputeWindow: number
   rulingWindow: number
 }
 
-export async function createOrder(key: Keypair, o: NewOrder): Promise<number> {
+export async function createOrder(signer: Signer, o: NewOrder, attempts = 4): Promise<number> {
   // Orders are numbered in sequence, so if someone else places one in the same few seconds, ours
   // was prepared for a number that is now taken and fails on chain. Nothing has happened in that
-  // case, and preparing it again gets the next number.
+  // case, and preparing it again gets the next number. A wallet would ask to sign each time, so
+  // wallet mode makes one attempt and asks the person to press again.
   for (let attempt = 1; ; attempt++) {
     try {
-      return await createOnce(key, o)
+      return await createOnce(signer, o)
     } catch (error) {
-      if (!(error instanceof FailedOnChain) || attempt === 4) throw error
+      if (!(error instanceof FailedOnChain) || attempt >= attempts) throw error
       await new Promise((done) => setTimeout(done, 1000 + Math.random() * 3000))
     }
   }
 }
 
-async function createOnce(key: Keypair, o: NewOrder): Promise<number> {
-  const deadline = BigInt(Math.floor(chainNow()) + o.deadlineIn)
+async function createOnce(signer: Signer, o: NewOrder): Promise<number> {
+  const now = Math.floor(chainNow())
   const id = await send(
-    await landed(key).create_order({
+    await landed(signer).create_order({
       buyer: o.buyer,
       supplier: o.supplier,
       receiver: o.receiver,
@@ -157,8 +151,8 @@ async function createOnce(key: Keypair, o: NewOrder): Promise<number> {
       token: tokenId,
       lines: [{ label: o.label, qty_ordered: o.qty, unit_price: o.price }],
       terms: {
-        deadline,
-        accept_by: deadline,
+        deadline: BigInt(now + o.deadlineIn),
+        accept_by: BigInt(now + Math.min(o.acceptIn, o.deadlineIn)),
         dispute_window: BigInt(o.disputeWindow),
         ruling_window: BigInt(o.rulingWindow),
         advance_bps: o.advanceBps,
@@ -169,22 +163,22 @@ async function createOnce(key: Keypair, o: NewOrder): Promise<number> {
 }
 
 export const contractCalls = {
-  accept: async (key: Keypair, id: number) => void (await send(await landed(key).accept({ order_id: BigInt(id) }))),
-  cancel: async (key: Keypair, id: number) => void (await send(await landed(key).cancel({ order_id: BigInt(id) }))),
-  reclaim: async (key: Keypair, id: number) => void (await send(await landed(key).reclaim({ order_id: BigInt(id) }))),
-  collect: async (key: Keypair, id: number) => void (await send(await landed(key).withdraw({ order_id: BigInt(id) }))),
-  record: async (key: Keypair, id: number, line: number, qty: bigint) =>
-    void (await send(await landed(key).record_receipt({ order_id: BigInt(id), line, qty, evidence: undefined }))),
-  claim: async (key: Keypair, id: number, line: number, qty: bigint) =>
-    void (await send(await landed(key).claim_delivery({ order_id: BigInt(id), line, qty, evidence: undefined }))),
-  answer: async (key: Keypair, id: number, receipt: number, qty: bigint) =>
-    void (await send(await landed(key).answer_claim({ order_id: BigInt(id), receipt, qty }))),
-  dispute: async (key: Keypair, id: number, receipt: number) =>
-    void (await send(await landed(key).dispute({ order_id: BigInt(id), receipt, by: key.publicKey() }))),
-  rule: async (key: Keypair, id: number, receipt: number, qty: bigint) =>
-    void (await send(await landed(key).rule({ order_id: BigInt(id), receipt, qty_final: qty }))),
-  settle: async (key: Keypair, id: number, receipt: number) =>
-    void (await send(await landed(key).settle_receipt({ order_id: BigInt(id), receipt }))),
+  accept: async (by: Signer, id: number) => void (await send(await landed(by).accept({ order_id: BigInt(id) }))),
+  cancel: async (by: Signer, id: number) => void (await send(await landed(by).cancel({ order_id: BigInt(id) }))),
+  reclaim: async (by: Signer, id: number) => void (await send(await landed(by).reclaim({ order_id: BigInt(id) }))),
+  collect: async (by: Signer, id: number) => void (await send(await landed(by).withdraw({ order_id: BigInt(id) }))),
+  record: async (by: Signer, id: number, line: number, qty: bigint) =>
+    void (await send(await landed(by).record_receipt({ order_id: BigInt(id), line, qty, evidence: undefined }))),
+  claim: async (by: Signer, id: number, line: number, qty: bigint) =>
+    void (await send(await landed(by).claim_delivery({ order_id: BigInt(id), line, qty, evidence: undefined }))),
+  answer: async (by: Signer, id: number, receipt: number, qty: bigint) =>
+    void (await send(await landed(by).answer_claim({ order_id: BigInt(id), receipt, qty }))),
+  dispute: async (by: Signer, id: number, receipt: number) =>
+    void (await send(await landed(by).dispute({ order_id: BigInt(id), receipt, by: by.publicKey }))),
+  rule: async (by: Signer, id: number, receipt: number, qty: bigint) =>
+    void (await send(await landed(by).rule({ order_id: BigInt(id), receipt, qty_final: qty }))),
+  settle: async (by: Signer, id: number, receipt: number) =>
+    void (await send(await landed(by).settle_receipt({ order_id: BigInt(id), receipt }))),
 }
 
 // ---- the clock -------------------------------------------------------------------------------
@@ -263,30 +257,48 @@ export async function findDeploymentLedger() {
   deploymentLedger = Math.max(health.oldestLedger + 10, health.latestLedger - Math.ceil(age / 4) - 500)
 }
 
-// ---- setting up a visitor's test accounts ----------------------------------------------------
+// ---- test accounts: XLM for fees, the test dollar, and some to spend ------------------------
 
-export async function fundFromFriendbot(key: Keypair) {
+export async function fundFromFriendbot(address: string) {
   for (let attempt = 1; ; attempt++) {
-    const response = await fetch(`https://friendbot.stellar.org/?addr=${key.publicKey()}`).catch(() => null)
+    const response = await fetch(`https://friendbot.stellar.org/?addr=${address}`).catch(() => null)
     if (response?.ok) return
     if (attempt === 4) throw new Error('Stellar’s testnet faucet is not answering right now. Please try again in a minute.')
     await new Promise((done) => setTimeout(done, 2500))
   }
 }
 
-export async function openTrustline(key: Keypair) {
-  const tx = new TransactionBuilder(await server.getAccount(key.publicKey()), { fee: BASE_FEE, networkPassphrase })
-    .addOperation(Operation.changeTrust({ asset }))
-    .setTimeout(60)
-    .build()
-  tx.sign(key)
-  const sent = await server.sendTransaction(tx)
-  if (sent.status === 'ERROR') throw new Error('Could not set up the test account. Please try again.')
-  const done = await server.pollTransaction(sent.hash, { attempts: 30 })
-  if (done.status !== 'SUCCESS') throw new Error('Could not set up the test account. Please try again.')
+export interface Account {
+  /** Whether the account exists on testnet, which needs some XLM. */
+  funded: boolean
+  /** Whether it can hold the test dollar. */
+  holdsToken: boolean
+  balance: bigint
 }
 
-export async function claimTestDollars(key: Keypair) {
-  const faucet = new Faucet({ contractId: deployment.faucet.contractId, rpcUrl, networkPassphrase, ...signerFor(key) })
-  await send(await faucet.claim({ to: key.publicKey() }))
+export async function readAccount(address: string): Promise<Account> {
+  const response = await fetch(`https://horizon-testnet.stellar.org/accounts/${address}`)
+  if (response.status === 404) return { funded: false, holdsToken: false, balance: 0n }
+  if (!response.ok) throw new Error('Could not read the account from testnet. Please try again.')
+  const body = (await response.json()) as { balances: { asset_code?: string; asset_issuer?: string; balance: string }[] }
+  const held = body.balances.find((b) => b.asset_code === deployment.token.code && b.asset_issuer === deployment.token.issuer)
+  return { funded: true, holdsToken: !!held, balance: held ? (parseMoney(held.balance) ?? 0n) : 0n }
+}
+
+export async function openTrustline(signer: Signer) {
+  const tx = new TransactionBuilder(await server.getAccount(signer.publicKey), { fee: BASE_FEE, networkPassphrase })
+    .addOperation(Operation.changeTrust({ asset }))
+    .setTimeout(180)
+    .build()
+  const { signedTxXdr, error } = await signer.signTransaction(tx.toXDR(), { networkPassphrase, address: signer.publicKey })
+  if (error) throw new Error(error.message)
+  const sent = await server.sendTransaction(TransactionBuilder.fromXDR(signedTxXdr, networkPassphrase))
+  if (sent.status === 'ERROR') throw new Error('Stellar did not accept that. Please try again.')
+  const done = await server.pollTransaction(sent.hash, { attempts: 30 })
+  if (done.status !== 'SUCCESS') throw new Error('Stellar has not confirmed this yet. Refresh the page in a moment.')
+}
+
+export async function claimTestDollars(signer: Signer) {
+  const faucet = new Faucet({ contractId: deployment.faucet.contractId, rpcUrl, networkPassphrase, ...signer })
+  await send(await faucet.claim({ to: signer.publicKey }))
 }

@@ -86,17 +86,19 @@ Goal: the contract is ready for an independent review. Every rule below is teste
 
 Goal: a real person can use it with their own wallet and a real order.
 
-- [ ] **3.1 (L)** Connect a real wallet (FR-14). Needs a design note: which wallet kit, how the demo mode and wallet mode coexist, what is signed where.
+- [~] **3.1 (L)** Connect a real wallet (FR-14). Needs a design note: which wallet kit, how the demo mode and wallet mode coexist, what is signed where. 2026-12-22: built with Varial (`docs/WALLET.md`) and run on testnet with a stand-in wallet. Left: click through once with the real extension.
 - [ ] **3.2 (M)** Multi-line orders in `NewOrder` (FR-15), up to the contract's 20.
 - [ ] **3.3 (M)** Restore an expired order from the app (FR-19), once 2.1 has decided how.
 - [ ] **3.4 (M)** Read an order's history from the chain's state when events have expired (FR-18), so the page shows what happened, not only the current state.
 - [ ] **3.5 (M)** An optional evidence fingerprint when recording a count: pick a file, hash it in the browser, send the hash, show it in the timeline (FR-10). The file never leaves the browser.
-- [ ] **3.6 (S)** Plain messages for every contract error (a test that every error name has one).
+- [x] **3.6 (S)** Plain messages for every contract error (a test that every error name has one). Done 2026-12-22, and a refusal by the token is no longer shown as a contract error with the same number.
 - [ ] **3.7 (S)** A clear message and a retry when the public RPC, friendbot or the faucet is unreachable.
 - [ ] **3.8 (S)** Mobile check of every page at 375 px, and fixes.
 - [ ] **3.9 (S)** An accessibility pass: labels, focus order, contrast, keyboard use.
 - [ ] **3.10 (S)** Show the contract and token addresses with explorer links on every order page.
-- [ ] **3.11 (S)** A "copy link to this order" button.
+- [x] **3.11 (S)** A "copy link to this order" button. Done 2026-12-22.
+- [x] **3.12 (S)** Show no amounts and no buttons for an order that locks a token other than the test dollar, and name the item on every button when an order has several. Done 2026-12-22.
+- [x] **3.13 (M)** Write down what can go wrong and what happens, with the evidence (`docs/EDGE_CASES.md`). Done 2026-12-22.
 
 ## Phase 4: Operations
 
@@ -150,7 +152,7 @@ or not) before the independent review (2.10), or the review has to be repeated. 
 - [ ] **7.7 (M) Idea: fund an order from another chain.** A buyer holding USDC on Ethereum, Base or Solana brings it over with Circle's [CCTP, live on Stellar](https://stellar.org/blog/foundation-news/circle-cctp-is-live-on-stellar). After 5.2.
 - [ ] **7.8 (M) Gap: cash in and out.** Once 5.3 has confirmed a service that turns USDC into naira and back, link the app to it, and only then say so in the README.
 
-- [ ] **7.12 (M) Gap: the supplier should see what they are agreeing to.** Before accepting, show the receiver, the arbiter, the deadline and the windows, and warn when the buyer is their own receiver. Decide whether the contract should refuse that (it allows it today).
+- [~] **7.12 (M) Gap: the supplier should see what they are agreeing to.** Before accepting, show the receiver, the arbiter, the deadline and the windows, and warn when the buyer is their own receiver. Decide whether the contract should refuse that (it allows it today). 2026-12-22: the order page shows all of this and warns. Left: the decision on refusing.
 
 ### AI as a helper (later, after the hackathon)
 
@@ -179,6 +181,7 @@ AI may prepare or explain. It never decides a quantity or moves money on its own
 
 Newest first. One line per contribution: date, what changed, which item(s), who or what.
 
+- 2026-12-22: wallet mode; fixed a token refusal shown as "deadline passed" and another token shown as TUSDC; edge cases written down. Items: 3.1 and 7.12 started; 3.6, 3.11, 3.12, 3.13 done.
 - 2026-12-22: added what the supplier must see before accepting, and three AI helper ideas for after the hackathon; README tells suppliers to accept before shipping. Items: 7.12 to 7.15 added.
 - 2026-12-22: added Phase 7, the gaps between the demo and real trade and what could be built on top; README states the late-shipment and public-data limits. Items: 7.1 to 7.11 added.
 - 2026-12-22: the app is published on GitHub Pages; the README is a full usage guide with screenshots, command-line steps and a contract reference. Items: 0.1, 0.2, 0.3 done, 0.5 started.

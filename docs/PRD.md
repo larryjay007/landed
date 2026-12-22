@@ -88,7 +88,7 @@ Status: **Built** (in the contract or app, with tests and testnet evidence), **P
 | FR-11 | Test token and faucet so a visitor needs no human step | Built |
 | FR-12 | Web app in demo mode: four accounts made in the browser, order creation, an order page with a button for every role | Built |
 | FR-13 | Ten scenarios run on testnet with transaction hashes | Built (`deployments/scenarios.json`) |
-| FR-14 | Connect a real wallet in the app | **Not built** |
+| FR-14 | Connect a real wallet in the app | Built with Varial; not yet clicked through with the real extension (`docs/WALLET.md`) |
 | FR-15 | Multi-line orders in the app | **Not built** |
 | FR-16 | A hosted link to the app | Built (<https://larryjay007.github.io/landed/>, published by `.github/workflows/pages.yml`) |
 | FR-17 | One command that re-reads the recorded scenarios from testnet and checks every figure the README states | Built (`npm run verify` in `scripts/scenarios`) |

@@ -1,6 +1,6 @@
 # Project structure
 
-The repository as it is on 20 December 2026. Update this file in the same change as any file or
+The repository as it is on 22 December 2026. Update this file in the same change as any file or
 folder is added, moved or removed.
 
 ```
@@ -29,16 +29,20 @@ landed/
   app/                            the web app (React + TypeScript + Vite), no backend
     package.json  vite.config.ts  tsconfig.json  index.html
     src/
-      main.tsx                    mounts the app, hash routes (#/, #/try, orders)
+      main.tsx                    mounts the app, hash routes (#/, #/try, #/wallet, orders)
       chain.ts                    ALL contact with Stellar: reads, transactions, events, friendbot, faucet
       actions.ts                  who can do what to an order right now (mirrors the contract)
       money.ts                    exact amount formatting from integers
       errors.ts                   plain words for network and SDK failures
       demo.ts                     four test accounts made in the browser
+      wallet.ts                   connecting and signing with the Varial wallet
+      terms.ts                    order form checks, wallet time limits, small formatting
+      fixtures/                   refusals recorded on testnet, used by errors.test.ts
       bindings/                   generated contract clients (do not edit by hand)
-      pages/                      Home.tsx  NewOrder.tsx  OrderPage.tsx
+      pages/                      Home.tsx  NewOrder.tsx  WalletOrder.tsx  OrderPage.tsx
+                                  Terms.tsx (who is on an order)  Wallet.tsx (connect, prepare an account)
       styles.css
-      actions.test.ts  money.test.ts  errors.test.ts
+      actions.test.ts  money.test.ts  errors.test.ts  terms.test.ts
 
   scripts/
     deploy-testnet.sh             deploys the contract, the test token and the faucet; writes deployments/testnet.json
@@ -62,6 +66,8 @@ landed/
     images/                       the screenshots the README uses
     ARCHITECTURE.md               the design in full
     ARCHITECTURE_ESSENTIALS.md    the decisions an agent must not break (one page)
+    WALLET.md                     design note for using your own wallet
+    EDGE_CASES.md                 what can go wrong, what happens, and the evidence
     project_structure.md          this file
     ISSUE_PLAN.md                 the phase-by-phase plan for contributor issues (none created)
 

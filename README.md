@@ -22,10 +22,12 @@ clearing agent or inspector who counts the goods. It suits goods you can count: 
 
 ### [Open the live demo](https://larryjay007.github.io/landed/)
 
-**Right now this is a demo.** You don't need your own wallet: the page makes four test accounts in your browser and
-signs each step with them, so one person can try every role in about five minutes, with no real money. Each step is
-still a real, signed transaction on Stellar testnet. **Using your own wallet is not built yet**; it is planned
-([roadmap 3.1](ROADMAP.md#phase-3-the-app)), and real use will need it.
+There are two ways to use it, both on Stellar testnet with a test token and no real money:
+
+- **The demo**, with no wallet. The page makes four test accounts in your browser and signs for them, so one person
+  plays every role in about five minutes.
+- **[Your own wallet](#use-your-own-wallet)** (Varial, formerly Freighter). Four people, each on their own device,
+  each signing their own steps.
 
 ![The demo's home page](docs/images/1-home.jpg)
 
@@ -34,6 +36,7 @@ still a real, signed transaction on Stellar testnet. **Using your own wallet is 
 - [The problem](#the-problem)
 - [How an order works](#how-an-order-works)
 - [Use the demo, step by step](#use-the-demo-step-by-step)
+- [Use your own wallet](#use-your-own-wallet)
 - [Run it on your machine](#run-it-on-your-machine)
 - [Use the contract from the command line](#use-the-contract-from-the-command-line)
 - [Contract reference](#contract-reference)
@@ -159,6 +162,29 @@ Place another order and pick one.
 | Forgotten delivery | As the supplier use **I delivered, and nobody counted it**, then answer as the store keeper | Paid only if someone other than the supplier confirms |
 | An advance | Choose 30% up front when placing the order | The supplier is paid 3,000 on accepting; deliveries pay it off first |
 | Cancel | Place an order and, before accepting, cancel as the buyer | The buyer gets everything back |
+
+## Use your own wallet
+
+For four real people, or four accounts of your own.
+
+1. Install [Varial](https://varialwallet.com) (called Freighter until October 2026) and switch it to **Testnet**.
+2. Collect the other three addresses (they start with `G`): your **supplier**, your **store keeper** and an
+   **arbiter**.
+3. Open [the app](https://larryjay007.github.io/landed/#/wallet), press **Connect wallet**, and follow the prompts:
+   free test XLM for fees, adding the test dollar (TUSDC), and claiming some from the faucet.
+4. Fill in the order, choose the time limits, and press **Lock the money**.
+5. Press **Copy the link to this order** and send it to the other three. Each opens it, connects their own wallet,
+   and sees only their own buttons.
+
+While testnet's storage fees are high, your wallet may show a fee of tens of XLM for placing an order. It is free test
+XLM.
+
+**Before accepting, a supplier should open "Who is on this order"** and check the store keeper, the arbiter and the
+deadline. Ship only after accepting.
+
+This mode was built and run on testnet with a stand-in that speaks the wallet's messages. It has not yet been clicked
+through with the real Varial extension. Design: [`docs/WALLET.md`](docs/WALLET.md). Every case it handles, and every
+one it does not: [`docs/EDGE_CASES.md`](docs/EDGE_CASES.md).
 
 ## Run it on your machine
 
@@ -398,7 +424,8 @@ CI runs the Rust checks, the app's tests and build, the verifier's tests and a c
   something we have verified.
 - **Testnet only, unaudited.** Do not use it with real money.
 
-**Not built yet:** connecting your own wallet, orders with more than one line in the app (the contract supports 20),
+**Not built yet:** placing an order with more than one item from the app (the contract supports 20; such orders do
+display),
 restoring an order whose storage has expired, and history older than the RPC keeps events (about seven days).
 [`ROADMAP.md`](ROADMAP.md) lists everything that is left.
 
@@ -414,6 +441,9 @@ needs, and what we decided against.
 | You see | What it means | Do this |
 |---|---|---|
 | "charging unusually high storage fees" | Testnet's storage is over its target, so fees are very high | Try later; the ten recorded orders can still be opened |
+| "No wallet found" | Varial is not installed, or not unlocked for this page | Install or unlock it, then reload |
+| "Your wallet is on a different network" | The wallet is not set to Testnet | Switch it to Testnet |
+| "Your wallet is not one of the four accounts" | You opened someone's order with another account | Switch account in the wallet |
 | "testnet faucet is not answering" | Friendbot is busy | Wait a minute and press the button again |
 | A button says to wait a few seconds | A time window has not passed on the chain's clock yet | Wait; the chain closes a ledger about every five seconds |
 | `verify` says testnet does not know a transaction | Testnet was reset | `npm run scenarios`, then `npm run verify` |
@@ -439,12 +469,14 @@ cd scripts/scenarios && npm ci && npm run keep-alive
 | [`app`](app) | The web app (React, TypeScript, Vite); no backend |
 | [`scripts`](scripts) | Deploy, scenarios, `verify`, `keep-alive`, mutation check |
 | [`deployments`](deployments) | Contract addresses, wasm hashes, recorded transactions |
-| [`docs`](docs) | Design and product documents |
+| [`docs`](docs) | Design, product and edge-case documents |
 
 **Documentation**
 
 - [`docs/PRD.md`](docs/PRD.md): what Landed is, who it is for, what it must do, and what could break.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/ARCHITECTURE_ESSENTIALS.md`](docs/ARCHITECTURE_ESSENTIALS.md): the design, and the one-page list of decisions not to break.
+- [`docs/EDGE_CASES.md`](docs/EDGE_CASES.md): what can go wrong, what happens, and the test or check that shows it.
+- [`docs/WALLET.md`](docs/WALLET.md): how using your own wallet works.
 - [`docs/project_structure.md`](docs/project_structure.md): every folder and where new things go.
 - [`ROADMAP.md`](ROADMAP.md): all remaining work, by phase. **Every contribution updates it**: tick what you finished, add what you found, or say why your change touches no item in a commit message (`Roadmap: none - <reason>`). CI checks this.
 - [`AGENTS.md`](AGENTS.md) and [`CLAUDE.md`](CLAUDE.md): how a coding agent works in this repository.

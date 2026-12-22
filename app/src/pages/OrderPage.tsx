@@ -7,12 +7,17 @@ import {
   contractCalls,
   loadHistory,
   loadOrder,
+  signerFor,
   tokenCode,
+  tokenId,
   txLink,
 } from '../chain'
 import { loadCast, roleNames, roles } from '../demo'
 import { formatMoney, formatQty, parseQty } from '../money'
 import { readable } from '../errors'
+import { useWalletAddress, walletSigner } from '../wallet'
+import { Terms } from './Terms'
+import { Connect, ConnectedAs, Prepare, useAccount } from './Wallet'
 
 /**
  * A ledger closes about every five seconds, so a button that opens at time T is shown a few
@@ -46,14 +51,18 @@ export function OrderPage({ id }: { id: number }) {
   const [role, setRole] = useState<Role>('buyer')
   const now = useNow()
   const cast = useRef(loadCast()).current
+  const me = useWalletAddress()
+  const [account] = useAccount(me)
   const step = data ? nextStep(data.view, data.receiptViews, now) : null
 
   // Whenever it becomes someone else's turn, the visitor becomes that person. They can still tap
   // another name; that choice holds until the order moves on.
   const turn = step ? `${step.role}: ${step.text}` : ''
+  // A wallet only ever becomes a role it actually holds on this order.
+  const holds = (r: Role) => !!data && !!me && data.order[r] === me
   useEffect(() => {
     if (step) setRole(step.role)
-  }, [turn])
+  }, [turn, me])
 
   const refresh = useCallback(async () => {
     try {
@@ -90,14 +99,40 @@ export function OrderPage({ id }: { id: number }) {
     )
 
   const { order, view, receipts, receiptViews } = data
-  const mine = !!cast && roles.every((r) => cast[r].publicKey() === order[r])
-  const actions = mine ? actionsFor(role, view, receiptViews, now) : []
+
+  // The contract takes any token, and anyone can send a link. This app only knows the test dollar,
+  // so for any other token it shows no amounts and no buttons rather than mislabel them.
+  if (order.token !== tokenId)
+    return (
+      <div className="card narrow">
+        <p className="eyebrow">Order {id}</p>
+        <h1>This order does not use the test dollar</h1>
+        <p className="warning">
+          <b>Do not ship goods against it.</b> It locks a different token, which may be worth nothing. This page only
+          handles {tokenCode}, so it shows no amounts and offers no buttons.
+        </p>
+        <p>
+          <a href={`https://stellar.expert/explorer/testnet/contract/${order.token}`} target="_blank" rel="noreferrer">
+            See the token it uses
+          </a>
+        </p>
+      </div>
+    )
+
+  // Either this browser's demo accounts made the order, and the visitor plays all four; or the
+  // visitor's wallet is one or more of the four, and gets only those.
+  const demo = !!cast && roles.every((r) => cast[r].publicKey() === order[r])
+  const myRoles = demo ? roles : roles.filter(holds)
+  const shown = myRoles.includes(role) ? role : myRoles[0]
+  const actions = shown ? actionsFor(shown, view, receiptViews, now) : []
+  // A wallet supplier cannot be paid until their account can hold the token.
+  const notReady = !demo && (!account?.funded || (shown === 'supplier' && !account.holdsToken))
   const held = order.funded - order.paid - order.refunded
   const collected = order.paid - order.unpaid
 
   async function run(action: Action, qty: bigint | null) {
-    if (!cast) return
-    const key = cast[role]
+    if (!shown) return
+    const key = demo ? signerFor(cast![shown]) : walletSigner(me)
     setBusy(true)
     setError('')
     try {
@@ -165,6 +200,7 @@ export function OrderPage({ id }: { id: number }) {
           <div className="line" key={index}>
             <div className="line-text">
               <span>
+                {order.lines.length > 1 && `${line.label}: `}
                 <b>{formatQty(line.qty_settled)}</b> of {formatQty(line.qty_ordered)} counted and final
               </span>
               <span>
@@ -197,32 +233,42 @@ export function OrderPage({ id }: { id: number }) {
         </div>
       )}
 
-      {mine ? (
+      {shown ? (
         <section className="panel">
           <div className="tabs" role="tablist" aria-label="Who you are">
-            {roles.map((r) => (
-              <button key={r} role="tab" aria-selected={r === role} className={r === role ? 'on' : ''} onClick={() => { setRole(r); setError('') }}>
+            {myRoles.map((r) => (
+              <button key={r} role="tab" aria-selected={r === shown} className={r === shown ? 'on' : ''} onClick={() => { setRole(r); setError('') }}>
                 {roleNames[r]}
               </button>
             ))}
           </div>
           <div className="todo">
             <p className="who">
-              You are the <b>{roleNames[role].toLowerCase()}</b> now. Tap a name above to be someone else.
+              You are the <b>{roleNames[shown].toLowerCase()}</b>
+              {demo ? ' now. Tap a name above to be someone else.' : ' on this order.'}
             </p>
-            {actions.length === 0 && <p className="muted">Nothing for the {roleNames[role].toLowerCase()} to do right now.</p>}
+            {!demo && <Prepare holds={shown === 'supplier' || shown === 'buyer'} />}
+            {actions.length === 0 && <p className="muted">Nothing for the {roleNames[shown].toLowerCase()} to do right now.</p>}
             {actions.map((action) => (
-              <ActionCard key={JSON.stringify(action)} action={action} data={data} role={role} busy={busy} run={run} />
+              <ActionCard key={JSON.stringify(action)} action={action} data={data} role={shown} demo={demo} busy={busy || notReady} run={run} />
             ))}
-            {busy && <p className="muted working">Waiting for Stellar. This takes about five seconds…</p>}
+            {busy && <p className="muted working">{demo ? '' : 'Confirm in your wallet. '}Waiting for Stellar. This takes about five seconds…</p>}
             {error && <p className="error">{error}</p>}
           </div>
         </section>
-      ) : (
+      ) : me ? (
         <p className="muted watching">
-          You are looking at someone else’s order, so there is nothing to press. <a href="#/try">Place your own</a>
+          Your wallet is not one of the four accounts on this order, so there is nothing to press. Switch the account in
+          your wallet, or <a href="#/wallet">place your own</a>.
         </p>
+      ) : (
+        <section className="card">
+          <Connect why="Are you the buyer, supplier, store keeper or arbiter of this order? Connect your wallet to act." />
+        </section>
       )}
+      {!demo && <ConnectedAs />}
+
+      <Terms order={order} me={me} open={!demo && view.status === 'Funded'} />
 
       {receiptViews.length > 0 && (
         <section>
@@ -234,6 +280,7 @@ export function OrderPage({ id }: { id: number }) {
               return (
                 <li key={r.number}>
                   <span>
+                    {order.lines.length > 1 && `${order.lines[r.line]!.label}: `}
                     {r.state === 'Claimed' && <>Supplier says <b>{formatQty(raw.qty_claimed)}</b> were delivered</>}
                     {r.state === 'Pending' && <>Store keeper counted <b>{formatQty(raw.qty_counted)}</b></>}
                     {r.state === 'Disputed' && <>Store keeper counted <b>{formatQty(raw.qty_counted)}</b>, and it is disputed</>}
@@ -279,15 +326,17 @@ function Figure({ label, value, tone, note }: { label: string; value: bigint; to
   )
 }
 
-function ActionCard({ action, data, role, busy, run }: { action: Action; data: OrderData; role: Role; busy: boolean; run: (a: Action, qty: bigint | null) => void }) {
+function ActionCard({ action, data, role, demo, busy, run }: { action: Action; data: OrderData; role: Role; demo: boolean; busy: boolean; run: (a: Action, qty: bigint | null) => void }) {
   const [text, setText] = useState('')
   const qty = parseQty(text)
   const receipt = 'receipt' in action ? data.receipts[action.receipt]! : null
+  // With several items on an order, every button has to say which one it is about.
+  const item = 'line' in action && data.order.lines.length > 1 ? `: ${data.order.lines[action.line]!.label}` : ''
 
   const simple = (title: string, detail: string, button: string) => (
     <div className="act">
       <div>
-        <h3>{title}</h3>
+        <h3>{title + item}</h3>
         <p>{detail}</p>
       </div>
       <button className="button primary" disabled={busy} onClick={() => run(action, null)}>
@@ -308,7 +357,7 @@ function ActionCard({ action, data, role, busy, run }: { action: Action; data: O
       }}
     >
       <div>
-        <h3>{title}</h3>
+        <h3>{title + item}</h3>
         <p>{detail}</p>
         <input inputMode="decimal" placeholder="How many?" aria-label="How many?" value={text} onChange={(e) => setText(e.target.value)} />
       </div>
@@ -320,7 +369,7 @@ function ActionCard({ action, data, role, busy, run }: { action: Action; data: O
 
   switch (action.kind) {
     case 'accept':
-      return simple('Accept this order', data.order.advance > 0n ? `You agree to the terms and are paid ${formatMoney(data.order.advance)} ${tokenCode} now. The rest is owed as goods arrive.` : 'You agree to the terms. The money is already locked, so you can ship knowing it is there.', 'Accept')
+      return simple('Accept this order', data.order.advance > 0n ? `You agree to the terms and are paid ${formatMoney(data.order.advance)} ${tokenCode} now. The rest is owed as goods arrive.` : 'You agree to the terms. From then the buyer cannot cancel, so ship only after you accept, and deliver before the deadline.', 'Accept')
     case 'cancel':
       return simple('Cancel this order', 'The supplier has not accepted yet, so you can take all of it back.', 'Cancel order')
     case 'reclaim':
@@ -328,7 +377,7 @@ function ActionCard({ action, data, role, busy, run }: { action: Action; data: O
     case 'collect':
       return simple('Collect your money', `${formatMoney(data.order.unpaid)} ${tokenCode} is yours and waiting for you.`, 'Collect')
     case 'record':
-      return withQty('Count what arrived', 'Count only what is in front of you and in good condition. Try 92.', 'Record the count', false)
+      return withQty('Count what arrived', `Count only what is in front of you and in good condition.${demo ? ' Try 92.' : ''}`, 'Record the count', false)
     case 'claim':
       return withQty('I delivered, and nobody counted it', 'The store keeper will be asked to confirm. You are not paid on your word alone.', 'Claim delivery', false)
     case 'answer':

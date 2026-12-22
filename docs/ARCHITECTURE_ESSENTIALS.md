@@ -7,7 +7,7 @@ The decisions that must not be broken by a change. Full reasoning is in
 
 - **Contract:** the only authority over money; does all arithmetic; refuses anything the rules do not allow.
 - **Receiver:** records counts. **Arbiter:** sets a quantity on a disputed count, never money. **Buyer / supplier:** accept, dispute, claim, cancel, reclaim, collect.
-- **App:** builds and signs transactions with the visitor's own keys; mirrors the rules to show only possible buttons; never calculates what is owed.
+- **App:** builds transactions and has them signed by the visitor's wallet, or by test keys made in the browser for the demo, through one `Signer` interface; mirrors the rules to show only possible buttons; never calculates what is owed. It shows no amounts or buttons for an order in any token but the test dollar.
 
 ## Stack
 
@@ -50,7 +50,7 @@ Rust, `soroban-sdk 30.0.0`, `#![no_std]`, `stellar-cli 30` | `proptest` + `scrip
 
 ## Known limits that shape design
 
-An untouched order's storage can expire after about a month. History comes from RPC events, kept about seven days. Testnet only. Unaudited. One-line orders in the app (the contract allows 20). No wallet mode. Tested only with our own test token.
+An untouched order's storage can expire after about a month. History comes from RPC events, kept about seven days. Testnet only. Unaudited. The app places one-line orders (the contract allows 20). The wallet mode (Varial) has not been clicked through with the real extension. Tested only with our own test token.
 
 ## Changing a decision here
 
