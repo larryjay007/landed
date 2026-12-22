@@ -60,7 +60,7 @@ cd scripts/scenarios && npm ci && npm run verify
 It reads every transaction below back from testnet, adds up what the token actually moved, and fails if a figure here
 is not what happened.
 
-These ten orders ran as real transactions on Stellar testnet on 17 December 2026. Each is for 100 panels at
+These ten orders ran as real transactions on Stellar testnet on 22 December 2026. Each is for 100 panels at
 100 TUSDC (a test token), with synthetic data.
 
 | | What happened | Supplier received | Buyer got back |
