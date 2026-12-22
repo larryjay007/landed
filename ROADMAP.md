@@ -129,10 +129,47 @@ Goal: replace assumptions about the user with evidence. **No outreach is planned
 
 ---
 
+## Phase 7: From demo to real trade
+
+Goal: close what would stop a real importer and supplier from using Landed, one gap at a time. **Gap** means it follows
+from the code or from how trade is commonly paid. **Idea** means it looks useful and nobody has asked for it yet; do
+not build one without written evidence of demand. Items 7.1 to 7.4 change the contract, so decide each of them (build
+or not) before the independent review (2.10), or the review has to be repeated. Each starts with a design note.
+
+### The order itself
+
+- [ ] **7.1 (M) Gap: late shipments.** Goods that arrive after the deadline plus one dispute window cannot be recorded or claimed, and the buyer can take the money back and keep the goods. Let buyer and supplier move the deadline later, **both signing**. Neither can do it alone, and it can never move earlier.
+- [ ] **7.2 (L) Gap: payment at shipment.** Suppliers commonly quote [30% up front and 70% when the goods ship](https://statrys.com/blog/30-70-deposit). Landed offers up to 50% up front and the rest only on arrival, so the supplier carries the whole voyage. Add an optional share released when the buyer, or a shipping inspector the buyer names, confirms shipment with a fingerprint of the bill of lading. This moves risk back to the buyer, so it stays off unless the order asks for it.
+- [ ] **7.3 (M) Gap: trade details are public.** Line labels, prices, quantities and addresses are readable by anyone, competitors included. Store a fingerprint of each label and keep the text off chain. Say plainly that amounts and addresses stay visible.
+- [ ] **7.4 (M) Idea: pay the people who count and decide.** An optional fee for the receiver, and for the arbiter when they rule, agreed in the order. A clearing agent has no reason to do this for free.
+
+### Around the order
+
+- [ ] **7.5 (M) Gap: someone has to be watching.** A small watcher that reads the contract's events, warns each person before their time runs out, and does the steps anyone is allowed to do (`settle_receipt`, `withdraw`). No contract change. Needs somewhere free to run.
+- [ ] **7.6 (L) Gap: a wallet and XLM are a lot to ask of a store keeper.** After 3.1: passkey sign-in, with fees paid for them through [OpenZeppelin's Stellar Channels](https://developers.stellar.org/docs/tools/openzeppelin-relayer) (under a fair use policy). It needs an API key, which means a small server: the app has none today.
+- [ ] **7.7 (M) Idea: fund an order from another chain.** A buyer holding USDC on Ethereum, Base or Solana brings it over with Circle's [CCTP, live on Stellar](https://stellar.org/blog/foundation-news/circle-cctp-is-live-on-stellar). After 5.2.
+- [ ] **7.8 (M) Gap: cash in and out.** Once 5.3 has confirmed a service that turns USDC into naira and back, link the app to it, and only then say so in the README.
+
+### What others could build on it
+
+- [ ] **7.9 (M) Idea: a small client library**, so shipping or stock software can create orders and record counts. Start when someone outside this repository wants to use it.
+- [ ] **7.10 (L) Idea: borrow against a locked order.** The money is visibly locked, so a supplier could point their payout at a factory or lender in exchange for working capital. Contract change.
+- [ ] **7.11 (M) Idea: a supplier's track record**, from completed and disputed orders. Needs 3.4, and works against 7.3, so decide the two together.
+
+### Decided against
+
+- Lending out the locked money to earn interest: it adds a way to lose it.
+- A Landed token: the contract works with any Stellar token, and a new one solves nothing here.
+- Letting a photo or a model set the quantity: a named person counts, and an arbiter decides disputes.
+- An admin key or upgrade switch: nobody, including us, can move an order's money outside its rules.
+
+---
+
 ## Change log
 
 Newest first. One line per contribution: date, what changed, which item(s), who or what.
 
+- 2026-12-22: added Phase 7, the gaps between the demo and real trade and what could be built on top; README states the late-shipment and public-data limits. Items: 7.1 to 7.11 added.
 - 2026-12-22: the app is published on GitHub Pages; the README is a full usage guide with screenshots, command-line steps and a contract reference. Items: 0.1, 0.2, 0.3 done, 0.5 started.
 - 2026-12-22: testnet rent spike broke every order; added `keep-alive` (fee-bump rent prepayment) and a plain message in the app. Items: 4.7 added and done, 4.8 and 4.9 added.
 - 2026-12-22: `npm run verify` re-reads the ten scenarios from testnet and checks the README's figures; its checks are tested in CI. Items: 0.4 done.

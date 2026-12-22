@@ -24,6 +24,7 @@ No wallet, no sign-up, nothing to install, no real money. A whole order takes ab
 - [See it on testnet](#see-it-on-testnet)
 - [Check our claims](#check-our-claims)
 - [What you have to trust, and what is not solved](#what-you-have-to-trust-and-what-is-not-solved)
+- [Where this goes next](#where-this-goes-next)
 - [Troubleshooting](#troubleshooting)
 - [How the repository is laid out](#how-the-repository-is-laid-out)
 
@@ -375,6 +376,9 @@ CI runs the Rust checks, the app's tests and build, the verifier's tests and a c
   way, and it is the buyer who chooses the size.
 - **The arbiter is trusted** to rule fairly when they do rule.
 - **Quantity only.** Landed does not judge quality. A receiver should count only the goods they accept.
+- **Late goods are not paid.** After the deadline plus one dispute window nothing more can be recorded or claimed.
+  Agree a deadline with plenty of room for shipping delays.
+- **Orders are public.** Line labels, prices, quantities and addresses can be read by anyone.
 - **Getting dollars in and out** of Stellar from naira or another local currency is outside this project and not
   something we have verified.
 - **Testnet only, unaudited.** Do not use it with real money.
@@ -382,6 +386,13 @@ CI runs the Rust checks, the app's tests and build, the verifier's tests and a c
 **Not built yet:** connecting your own wallet, orders with more than one line in the app (the contract supports 20),
 restoring an order whose storage has expired, and history older than the RPC keeps events (about seven days).
 [`ROADMAP.md`](ROADMAP.md) lists everything that is left.
+
+## Where this goes next
+
+The demo shows one rule: pay for what arrived. Closing the gap to real trade means, in order: moving a deadline when
+both sides agree, a release when the goods ship, keeping trade details private, and reminders so nobody misses a time
+limit. None of these is built. [`ROADMAP.md`](ROADMAP.md#phase-7-from-demo-to-real-trade) has the full list, what each
+needs, and what we decided against.
 
 ## Troubleshooting
 

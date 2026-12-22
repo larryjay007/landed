@@ -153,6 +153,8 @@ Status: **Built** (in the contract or app, with tests and testnet evidence), **P
 5. **The toolchain.** `soroban-sdk 30` refuses to build with an older `stellar-cli`; a fresh contributor with an old CLI sees a build error. CI pins the CLI by version and checksum, but the README does not yet say so prominently.
 6. **Public testnet.** The demo depends on friendbot, the public RPC and the faucet contract. Any of them being down stops a visitor.
 7. **Resource limits on real traffic.** Orders hold up to 20 lines and 40 counts. Heavy orders approaching those limits were tested in unit tests, not on testnet.
+8. **Late goods.** After the deadline plus one dispute window nothing can be recorded or claimed, so the buyer can take the money back after the goods have arrived. Ships run late; `ROADMAP.md` 7.1.
+9. **Everything is public.** Line labels, prices, quantities and addresses can be read by anyone, which a business may not accept; `ROADMAP.md` 7.3.
 
 ### What edge cases are we missing?
 
