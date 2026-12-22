@@ -13,7 +13,7 @@ clearing agent or inspector who counts the goods. It suits goods you can count: 
 | | Money sent ahead | With Landed |
 |---|---|---|
 | **Buyer**, when goods come short | Has to ask the supplier for the difference back | Pays only for what was counted; the rest returns |
-| **Supplier**, before shipping | Holds only what has been sent so far | Sees the whole order's money locked, and is paid by the count without waiting for the buyer's approval |
+| **Supplier**, before shipping | Holds only what has been sent so far | Accepts the order, then ships. From then the buyer cannot cancel or take the money back before the deadline, and payment follows the count without the buyer's approval |
 
 [![CI](https://github.com/larryjay007/landed/actions/workflows/ci.yml/badge.svg)](https://github.com/larryjay007/landed/actions/workflows/ci.yml)
 [![Live demo](https://img.shields.io/badge/demo-live-0f6b45)](https://larryjay007.github.io/landed/)
@@ -385,6 +385,9 @@ CI runs the Rust checks, the app's tests and build, the verifier's tests and a c
   way, and it is the buyer who chooses the size.
 - **The arbiter is trusted** to rule fairly when they do rule.
 - **Quantity only.** Landed does not judge quality. A receiver should count only the goods they accept.
+- **Suppliers: accept first, then ship.** Before you accept, the buyer can cancel and take everything back. Before
+  accepting, check the deadline and who the receiver and arbiter are: the contract lets the buyer be their own
+  receiver, and it cannot tell whether a receiver or arbiter is the buyer's friend.
 - **Late goods are not paid.** After the deadline plus one dispute window nothing more can be recorded or claimed.
   Agree a deadline with plenty of room for shipping delays.
 - **Orders are public.** Line labels, prices, quantities and addresses can be read by anyone.

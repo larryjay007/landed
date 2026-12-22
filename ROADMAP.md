@@ -150,6 +150,16 @@ or not) before the independent review (2.10), or the review has to be repeated. 
 - [ ] **7.7 (M) Idea: fund an order from another chain.** A buyer holding USDC on Ethereum, Base or Solana brings it over with Circle's [CCTP, live on Stellar](https://stellar.org/blog/foundation-news/circle-cctp-is-live-on-stellar). After 5.2.
 - [ ] **7.8 (M) Gap: cash in and out.** Once 5.3 has confirmed a service that turns USDC into naira and back, link the app to it, and only then say so in the README.
 
+- [ ] **7.12 (M) Gap: the supplier should see what they are agreeing to.** Before accepting, show the receiver, the arbiter, the deadline and the windows, and warn when the buyer is their own receiver. Decide whether the contract should refuse that (it allows it today).
+
+### AI as a helper (later, after the hackathon)
+
+AI may prepare or explain. It never decides a quantity or moves money on its own authority.
+
+- [ ] **7.13 (M) Idea: read the supplier's invoice.** A photo or PDF of a proforma invoice fills in the order. The buyer checks every figure and signs.
+- [ ] **7.14 (M) Idea: help the arbiter.** Put a dispute's counts, notes and photos into a short summary. The arbiter decides.
+- [ ] **7.15 (L) Idea: a company's buying agent** that places orders up to a limit the company sets and the wallet enforces. Needs 3.1.
+
 ### What others could build on it
 
 - [ ] **7.9 (M) Idea: a small client library**, so shipping or stock software can create orders and record counts. Start when someone outside this repository wants to use it.
@@ -169,6 +179,7 @@ or not) before the independent review (2.10), or the review has to be repeated. 
 
 Newest first. One line per contribution: date, what changed, which item(s), who or what.
 
+- 2026-12-22: added what the supplier must see before accepting, and three AI helper ideas for after the hackathon; README tells suppliers to accept before shipping. Items: 7.12 to 7.15 added.
 - 2026-12-22: added Phase 7, the gaps between the demo and real trade and what could be built on top; README states the late-shipment and public-data limits. Items: 7.1 to 7.11 added.
 - 2026-12-22: the app is published on GitHub Pages; the README is a full usage guide with screenshots, command-line steps and a contract reference. Items: 0.1, 0.2, 0.3 done, 0.5 started.
 - 2026-12-22: testnet rent spike broke every order; added `keep-alive` (fee-bump rent prepayment) and a plain message in the app. Items: 4.7 added and done, 4.8 and 4.9 added.
