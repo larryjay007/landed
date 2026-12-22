@@ -33,11 +33,12 @@ landed/
       chain.ts                    ALL contact with Stellar: reads, transactions, events, friendbot, faucet
       actions.ts                  who can do what to an order right now (mirrors the contract)
       money.ts                    exact amount formatting from integers
+      errors.ts                   plain words for network and SDK failures
       demo.ts                     four test accounts made in the browser
       bindings/                   generated contract clients (do not edit by hand)
       pages/                      Home.tsx  NewOrder.tsx  OrderPage.tsx
       styles.css
-      actions.test.ts  money.test.ts
+      actions.test.ts  money.test.ts  errors.test.ts
 
   scripts/
     deploy-testnet.sh             deploys the contract, the test token and the faucet; writes deployments/testnet.json
@@ -49,6 +50,8 @@ landed/
       verify.ts                   re-reads the recorded transactions and checks the README (npm run verify)
       verify-checks.ts            the checks verify.ts applies, with no network
       verify-checks.test.ts       their tests (npm test, run in CI)
+      keep-alive.ts               pays the deployed contracts' storage rent ahead (npm run keep-alive)
+      big-fee.ts, big-fee.test.ts sends a fee too big for an ordinary transaction, as a fee-bump
 
   deployments/
     testnet.json                  contract ids, wasm hashes, token, source of truth

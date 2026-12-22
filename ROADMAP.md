@@ -106,6 +106,9 @@ Goal: a real person can use it with their own wallet and a real order.
 - [ ] **4.4 (S)** A manual workflow that re-runs the ten scenarios on testnet and uploads the result as an artifact.
 - [ ] **4.5 (S)** A documented procedure for a redeploy (the four things that change together).
 - [ ] **4.6 (M)** A mainnet readiness checklist in `docs/` (audit done, token chosen, limits chosen, who holds the receiver and arbiter roles). **No mainnet deployment is planned until Phase 2 item 2.10 is done.**
+- [x] **4.7 (M)** Keep the testnet demo working while storage rent is high: `npm run keep-alive` pays the deployed contracts' rent ahead through a fee-bump, and the app says in plain words when a fee is too big to send. Done 2026-12-22.
+- [ ] **4.8 (S)** Run `npm run keep-alive` again before the storage prepaid on 2026-12-22 runs low (by about 12 January 2027), or move to a scheduled workflow.
+- [ ] **4.9 (M)** Decide whether the contract should keep extending its own code and instance to 500,000 ledgers on a caller's fee, or leave that to `keep-alive`. Needs a design note; changing it means a redeploy.
 
 ## Phase 5: Validation with real use
 
@@ -130,6 +133,7 @@ Goal: replace assumptions about the user with evidence. **No outreach is planned
 
 Newest first. One line per contribution: date, what changed, which item(s), who or what.
 
+- 2026-12-22: testnet rent spike broke every order; added `keep-alive` (fee-bump rent prepayment) and a plain message in the app. Items: 4.7 added and done, 4.8 and 4.9 added.
 - 2026-12-22: `npm run verify` re-reads the ten scenarios from testnet and checks the README's figures; its checks are tested in CI. Items: 0.4 done.
 - 2026-12-20: CI now fails when a contribution neither updates this file nor gives a reason (`scripts/check_roadmap.py`, with tests). Items: 1.11 added and done; 1.5 gained a note.
 - 2026-12-20: PRD, architecture, architecture essentials, project structure, `AGENTS.md`, `CLAUDE.md` and this roadmap written; no code changed. Items: baseline set, all others open.

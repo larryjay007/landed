@@ -140,6 +140,7 @@ safety net (`Inconsistent`) exists for the impossible case. The contract is **un
 
 ### What do you think would break?
 
+- **Storage rent at call time.** The contracts extend their own code and instance to 500,000 ledgers when less than 100,000 is left, and whoever is calling pays. When a network's stored data is above its target, that one extension can cost thousands of XLM, more than a transaction can carry, and every call fails. This happened on testnet on 22 December 2026. `npm run keep-alive` pays it ahead; the lasting choice (who should pay for the code's rent) is roadmap item 4.9.
 - **Expired order entries.** A long-lived order that nobody touches for about a month is archived. The money stays in the token contract and the order can be restored, but the app has no restore step, so its page would fail. Fix: a restore step in the app and a note in the README (roadmap item 2.1).
 - **A token the contract has not met.** Behaviour with a token that has fees, rebasing or issuer controls is untested beyond the frozen-or-limited supplier case.
 - **A client that is slightly ahead of or behind the contract.** The app's `actions.ts` duplicates the contract's rules. If they drift, a button appears that the contract refuses. The refusal is safe and shown in plain words, but the duplication is a risk.

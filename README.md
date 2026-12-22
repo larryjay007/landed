@@ -118,6 +118,16 @@ It makes fresh accounts, runs all ten, checks every balance against the chain an
 
 **Your own deployment** (stellar-cli 30): `bash scripts/deploy-testnet.sh`
 
+**Testnet storage fees.** On 22 December 2026 testnet's total stored data passed the network's 7 GB target and
+storage rent rose about two hundred times. The contracts in the table above had their rent paid ahead that day, so the
+demo and the scenarios work from any new account. While fees stay this high, `deploy-testnet.sh` may fail: uploading
+new code costs more than an ordinary transaction can carry. To top up the deployed contracts (no keys, test money
+only):
+
+```sh
+cd scripts/scenarios && npm ci && npm run keep-alive
+```
+
 ## What you have to trust, and what is not solved
 
 - **The contract cannot see the goods.** It enforces what the receiver records. Choose a receiver both sides trust,

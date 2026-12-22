@@ -46,6 +46,7 @@ python3 -m unittest discover -s scripts
 cd scripts/scenarios && npm install && npm run scenarios
 npm --prefix scripts/scenarios run verify     # the README's figures against the chain
 npm --prefix scripts/scenarios test           # the checker's own tests (no network)
+npm --prefix scripts/scenarios run keep-alive # pay the deployed contracts' testnet storage rent ahead
 bash scripts/deploy-testnet.sh               # your own deployment
 ```
 
