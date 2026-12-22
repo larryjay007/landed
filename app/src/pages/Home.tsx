@@ -12,6 +12,10 @@ export function Home() {
           Lock the money for an order. When the goods come, someone you both trust counts them. Your supplier is owed
           that count, and you get the rest back.
         </p>
+        <p className="muted">
+          For importers paying suppliers abroad in dollar stablecoins, and suppliers who want to see the money before
+          they ship goods.
+        </p>
         <div className="example" aria-label="An example order">
           <div>
             <span>You order</span>

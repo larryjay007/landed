@@ -2,6 +2,19 @@
 
 **Lock the money for an order. Your supplier is paid for exactly what arrives.**
 
+**What it does.** A contract on Stellar holds the money for an order of goods. When they arrive, a person both sides
+trust counts them. The contract pays the supplier for that count and returns the rest to the buyer.
+
+**Who it is for.** Importers who pay suppliers abroad in dollar stablecoins, the suppliers they buy from, and the
+clearing agent or inspector who counts the goods. It suits goods you can count: panels, bags, cartons.
+
+**Why it is useful.**
+
+| | Money sent ahead | With Landed |
+|---|---|---|
+| **Buyer**, when goods come short | Has to ask the supplier for the difference back | Pays only for what was counted; the rest returns |
+| **Supplier**, before shipping | Holds only what has been sent so far | Sees the whole order's money locked, and is paid by the count without waiting for the buyer's approval |
+
 [![CI](https://github.com/larryjay007/landed/actions/workflows/ci.yml/badge.svg)](https://github.com/larryjay007/landed/actions/workflows/ci.yml)
 [![Live demo](https://img.shields.io/badge/demo-live-0f6b45)](https://larryjay007.github.io/landed/)
 ![Network](https://img.shields.io/badge/network-Stellar%20testnet-blue)
@@ -32,10 +45,6 @@ No wallet, no sign-up, nothing to install, no real money. A whole order takes ab
 
 An importer paying a foreign supplier in dollar stablecoins usually sends the money first and hopes the goods come.
 If 92 panels arrive instead of 100, getting the difference back depends on the supplier's goodwill.
-
-Landed is a Soroban contract that holds the money. The buyer locks it for the order. As goods arrive, a **receiver**
-both sides agreed on records what was counted, and the contract pays the supplier that quantity times the agreed
-price. Whatever never arrives goes back to the buyer after the deadline.
 
 > **Example.** 100 solar panels at 100 dollars each, so 10,000 is locked. 92 panels arrive. The supplier is paid
 > 9,200 and the buyer gets 800 back.
