@@ -76,6 +76,23 @@ jobs:
       - name: Build the wasm
         run: stellar contract build
 
+  verify:
+    name: README checker
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: scripts/scenarios
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install
+        run: npm ci
+      # The checks themselves, without the network: testnet being down must not fail a contribution.
+      - name: Test
+        run: npm test
+
   app:
     name: Web app
     runs-on: ubuntu-latest

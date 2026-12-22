@@ -46,6 +46,9 @@ landed/
     test_check_roadmap.py         its tests, run against throwaway git repositories
     scenarios/                    runs the ten orders on testnet and records every transaction
       run.ts  bindings/  package.json
+      verify.ts                   re-reads the recorded transactions and checks the README (npm run verify)
+      verify-checks.ts            the checks verify.ts applies, with no network
+      verify-checks.test.ts       their tests (npm test, run in CI)
 
   deployments/
     testnet.json                  contract ids, wasm hashes, token, source of truth

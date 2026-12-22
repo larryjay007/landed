@@ -43,7 +43,7 @@ Goal: a judge who clones the repository sees a working, honest, checkable projec
 - [ ] **0.1 (M)** A hosted link to the app (free static hosting), added to the README and the repository's homepage field. Done when: the link opens the app and a visitor completes scenario B in the browser.
 - [ ] **0.2 (S)** Make the repository description say what is true: the demo uses a test token, not USDC. Done when: the description and the README agree.
 - [ ] **0.3 (S)** Add topics to the repository (soroban, stellar, escrow, rust, smart-contracts).
-- [ ] **0.4 (M)** `npm run verify`: one command that re-reads the recorded scenarios from testnet and checks every figure in the README's table (FR-17). Done when: it passes, and changing a number in the README makes it fail.
+- [x] **0.4 (M)** `npm run verify` (in `scripts/scenarios`): one command that re-reads the recorded scenarios from testnet and checks every figure in the README's table (FR-17). Done when: it passes, and changing a number in the README makes it fail. Done 2026-12-22.
 - [ ] **0.5 (S)** A fresh-clone test as a stranger: Linux/WSL and Windows, following only the README. Record what failed.
 - [ ] **0.6 (S)** Re-run `npm run scenarios` once more from the final commit; commit the output; confirm the README table matches.
 - [ ] **0.7 (S)** Tag `v0.1.0` and write `CHANGELOG.md`.
@@ -130,5 +130,6 @@ Goal: replace assumptions about the user with evidence. **No outreach is planned
 
 Newest first. One line per contribution: date, what changed, which item(s), who or what.
 
+- 2026-12-22: `npm run verify` re-reads the ten scenarios from testnet and checks the README's figures; its checks are tested in CI. Items: 0.4 done.
 - 2026-12-20: CI now fails when a contribution neither updates this file nor gives a reason (`scripts/check_roadmap.py`, with tests). Items: 1.11 added and done; 1.5 gained a note.
 - 2026-12-20: PRD, architecture, architecture essentials, project structure, `AGENTS.md`, `CLAUDE.md` and this roadmap written; no code changed. Items: baseline set, all others open.

@@ -4,7 +4,9 @@
   "type": "module",
   "description": "Runs Landed's demo scenarios as real transactions on Stellar testnet",
   "scripts": {
-    "scenarios": "tsx run.ts"
+    "scenarios": "tsx run.ts",
+    "verify": "tsx verify.ts",
+    "test": "tsx --test verify-checks.test.ts"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^16.0.1"

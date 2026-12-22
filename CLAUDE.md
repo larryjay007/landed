@@ -44,6 +44,8 @@ python3 -m unittest discover -s scripts
 
 # testnet (needs network; creates fresh accounts)
 cd scripts/scenarios && npm install && npm run scenarios
+npm --prefix scripts/scenarios run verify     # the README's figures against the chain
+npm --prefix scripts/scenarios test           # the checker's own tests (no network)
 bash scripts/deploy-testnet.sh               # your own deployment
 ```
 

@@ -91,7 +91,7 @@ Status: **Built** (in the contract or app, with tests and testnet evidence), **P
 | FR-14 | Connect a real wallet in the app | **Not built** |
 | FR-15 | Multi-line orders in the app | **Not built** |
 | FR-16 | A hosted link to the app | **Not built** |
-| FR-17 | One command that re-reads the recorded scenarios from testnet and checks every figure the README states | **Not built** |
+| FR-17 | One command that re-reads the recorded scenarios from testnet and checks every figure the README states | Built (`npm run verify` in `scripts/scenarios`) |
 | FR-18 | Show an order's history for longer than the RPC keeps events (about seven days) | **Not built** |
 | FR-19 | Restore an order whose ledger entry has expired | **Not built** |
 | FR-20 | Mainnet, an audit | **Not built**, and stated so in the README |
