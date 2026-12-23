@@ -176,9 +176,6 @@ For four real people, or four accounts of your own.
 5. Press **Copy the link to this order** and send it to the other three. Each opens it, connects their own wallet,
    and sees only their own buttons.
 
-While testnet's storage fees are high, your wallet may show a fee of tens of XLM for placing an order. It is free test
-XLM.
-
 **Before accepting, a supplier should open "Who is on this order"** and check the store keeper, the arbiter and the
 deadline. Ship only after accepting.
 
@@ -450,11 +447,10 @@ needs, and what we decided against.
 | `cargo test` fails to link on Windows | Native Windows toolchain limit | Build in WSL |
 | `soroban-sdk` refuses to build | `stellar-cli` is older than 30.0.1 | Upgrade `stellar-cli` |
 
-**About testnet storage fees.** On 22 December 2026 testnet's total stored data passed the network's 7 GB target and
-storage rent rose about two hundred times. The contracts in the reference above had their rent paid ahead that day, so
-the demo works from any new account. While fees stay this high, deploying your own copy
-(`bash scripts/deploy-testnet.sh`) may fail, because uploading new code costs more than an ordinary transaction can
-carry. To top up the deployed contracts (no keys, test money only):
+**About testnet storage fees.** For part of 22 December 2026 testnet's storage rent rose about two hundred times:
+placing an order cost tens of XLM, and publishing new contract code cost thousands. Fees
+went back to normal the same day. If it happens again and a fee is too big to send, the page says so, and the deployed
+contracts' rent can be paid ahead (no keys, test money only):
 
 ```sh
 cd scripts/scenarios && npm ci && npm run keep-alive
