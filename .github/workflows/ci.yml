@@ -114,3 +114,5 @@ jobs:
         run: npm test
       - name: Type-check and build
         run: npm run build
+      - name: Build the clerk's server
+        run: npm run clerk:build

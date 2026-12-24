@@ -1,4 +1,4 @@
-/** Everything that talks to Stellar testnet. The app has no server of its own. */
+/** Everything that talks to Stellar testnet, for the page and for the clerk's server. */
 import { Buffer } from 'buffer'
 import {
   Asset,
@@ -85,6 +85,9 @@ export async function loadOrder(id: number): Promise<OrderData> {
     })),
   }
 }
+
+/** How many orders exist. They are numbered from 1. */
+export const orderCount = async () => Number((await landed().order_count()).result)
 
 /** The transaction reached the network and failed there, so nothing changed. */
 class FailedOnChain extends Error {
