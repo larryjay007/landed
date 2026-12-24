@@ -2,21 +2,16 @@
 
 **Lock the money for an order. Your supplier is paid for exactly what arrives.**
 
+[![CI](https://github.com/larryjay007/landed/actions/workflows/ci.yml/badge.svg)](https://github.com/larryjay007/landed/actions/workflows/ci.yml)
+[!
+
 **What it does.** A contract on Stellar holds the money for an order of goods. When they arrive, a person both sides
 trust counts them. The contract pays the supplier for that count and returns the rest to the buyer.
 
 **Who it is for.** Importers who pay suppliers abroad in dollar stablecoins, the suppliers they buy from, and the
 clearing agent or inspector who counts the goods. It suits goods you can count: panels, bags, cartons.
 
-**Why it is useful.**
-
-| | Money sent ahead | With Landed |
-|---|---|---|
-| **Buyer**, when goods come short | Has to ask the supplier for the difference back | Pays only for what was counted; the rest returns |
-| **Supplier**, before shipping | Holds only what has been sent so far | Accepts the order, then ships. From then the buyer cannot cancel or take the money back before the deadline, and payment follows the count without the buyer's approval |
-
-[![CI](https://github.com/larryjay007/landed/actions/workflows/ci.yml/badge.svg)](https://github.com/larryjay007/landed/actions/workflows/ci.yml)
-[![Live demo](https://img.shields.io/badge/demo-live-0f6b45)](https://larryjay007.github.io/landed/)
+[Live demo](https://img.shields.io/badge/demo-live-0f6b45)](https://larryjay007.github.io/landed/)
 ![Network](https://img.shields.io/badge/network-Stellar%20testnet-blue)
 ![Licence](https://img.shields.io/badge/licence-Apache--2.0-lightgrey)
 
@@ -25,6 +20,13 @@ clearing agent or inspector who counts the goods. It suits goods you can count: 
 > [!IMPORTANT]
 > Landed runs on Stellar testnet only and is not audited, so don't use it with real money. The test dollar (TUSDC) is
 > not USDC. The contract cannot see the goods: it pays for what the receiver records.
+
+**Why it is useful.**
+
+| | Money sent ahead | With Landed |
+|---|---|---|
+| **Buyer**, when goods come short | Has to ask the supplier for the difference back | Pays only for what was counted; the rest returns |
+| **Supplier**, before shipping | Holds only what has been sent so far | Accepts the order, then ships. From then the buyer cannot cancel or take the money back before the deadline, and payment follows the count without the buyer's approval |
 
 ### [Open the live demo](https://larryjay007.github.io/landed/)
 
