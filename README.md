@@ -20,6 +20,12 @@ clearing agent or inspector who counts the goods. It suits goods you can count: 
 ![Network](https://img.shields.io/badge/network-Stellar%20testnet-blue)
 ![Licence](https://img.shields.io/badge/licence-Apache--2.0-lightgrey)
 
+[Live demo](https://larryjay007.github.io/landed/) · [Use your own wallet](#use-your-own-wallet) · [See it on testnet](#see-it-on-testnet) · [Check our claims](#check-our-claims) · [How it is built](#how-it-is-built) · [Roadmap](ROADMAP.md)
+
+> [!IMPORTANT]
+> Landed runs on Stellar testnet only and is not audited, so don't use it with real money. The test dollar (TUSDC) is
+> not USDC. The contract cannot see the goods: it pays for what the receiver records.
+
 ### [Open the live demo](https://larryjay007.github.io/landed/)
 
 There are two ways to use it, both on Stellar testnet with a test token and no real money:
@@ -38,6 +44,7 @@ There are two ways to use it, both on Stellar testnet with a test token and no r
 - [Use the demo, step by step](#use-the-demo-step-by-step)
 - [Use your own wallet](#use-your-own-wallet)
 - [Run it on your machine](#run-it-on-your-machine)
+- [How it is built](#how-it-is-built)
 - [Use the contract from the command line](#use-the-contract-from-the-command-line)
 - [Contract reference](#contract-reference)
 - [See it on testnet](#see-it-on-testnet)
@@ -110,7 +117,7 @@ order page.
 
 ### 1. Set it up
 
-Press **Try it yourself**, then **Set it up**. The page makes four testnet accounts in your browser and gives the
+Press **Try the demo**, then **Set it up**. The page makes four testnet accounts in your browser and gives the
 buyer test dollars (TUSDC, a test token with no value). It takes about twenty seconds. The keys stay in your browser.
 
 ### 2. Place the order (you are the buyer)
@@ -184,6 +191,24 @@ the supplier claimed delivery, the store keeper answered that 92 of 100 had arri
 collected 9,200. The buyer also took the last 800 back, and cancelled a second order that nobody
 accepted. The store keeper's own **Record the count** and disputes have not yet been clicked through with Varial. Design: [`docs/WALLET.md`](docs/WALLET.md). Every case it handles, and every
 one it does not: [`docs/EDGE_CASES.md`](docs/EDGE_CASES.md).
+
+## How it is built
+
+```mermaid
+flowchart LR
+  A[Web app in the browser] -->|signed calls| R[Stellar testnet RPC]
+  R --> C[Landed contract]
+  C -->|moves the money| T[TUSDC token]
+  F[Faucet contract] -->|test money| T
+```
+
+- **The contract is the only authority over money.** It holds it, checks who may act and when, and does all the
+  arithmetic in whole numbers. It has no admin key and cannot be upgraded.
+- **There is no server and no database.** The app reads everything from the chain, and follows the rules only so that it
+  shows the right buttons. If it is wrong or out of date, the contract refuses.
+- **Built with** Rust and `soroban-sdk` for the contract, and React, TypeScript and Vite for the app.
+
+The full design is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Run it on your machine
 

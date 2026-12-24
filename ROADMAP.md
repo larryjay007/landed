@@ -50,7 +50,7 @@ Goal: a judge who clones the repository sees a working, honest, checkable projec
 - [ ] **0.8 (S)** Feature freeze on 27 December: after that, only fixes found by 0.5.
 - [ ] **0.9 (S)** Submission text and, if time allows, a two-minute video (scenario B, the transaction on the explorer, the trust model in one sentence). The video uses a labelled synthetic voice.
 - [ ] **0.10 (S)** Final read of the README against the chain: every address, hash and figure.
-- [ ] **0.11 (S)** Retake the README's screenshots: they still show the wording from before 24 December.
+- [x] **0.11 (S)** Retake the README's screenshots: they still show the wording from before 24 December. Done 2026-12-24, from order #73 on the live app.
 
 ## Phase 1: Repository health
 
