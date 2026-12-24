@@ -220,7 +220,7 @@ export function OrderPage({ id }: { id: number }) {
       {!step && view.status === 'Closed' && (
         <div className="next done">
           <p>This order is finished. Every amount above is read from the contract.</p>
-          <a className="button" href={demo ? '#/try' : '#/wallet'}>
+          <a className="button" href={!demo && me ? '#/wallet' : '#/try'}>
             Place another
           </a>
         </div>
