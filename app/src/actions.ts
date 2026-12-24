@@ -85,9 +85,27 @@ export function actionsFor(role: Role, order: OrderView, receipts: ReceiptView[]
   return actions
 }
 
+/** Where an order stands. The clerk has a sentence for each of these in every language. */
+export type StepKind =
+  | 'accept'
+  | 'accept_late'
+  | 'collect'
+  | 'answer_claim'
+  | 'rule_dispute'
+  | 'rule_claim'
+  | 'dispute_window'
+  | 'settle'
+  | 'more_goods'
+  | 'goods'
+  | 'claim_period'
+  | 'reclaim'
+
 export interface Step {
+  kind: StepKind
   /** Whose move it is. */
   role: Role
+  /** The count this is about, if it is about one. */
+  receipt?: number
   /** What to tell the visitor. */
   text: string
   /** If set, nothing more happens until this moment. */
@@ -104,19 +122,21 @@ export const someArrived = (receipts: ReceiptView[]) => receipts.some((r) => r.s
 export function nextStep(order: OrderView, receipts: ReceiptView[], now: number, rest = 'the rest of the money'): Step | null {
   if (order.status === 'Funded') {
     return now <= order.acceptBy
-      ? { role: 'supplier', text: 'The money is locked. Now the supplier accepts the order.' }
-      : { role: 'buyer', text: 'The supplier did not accept in time. The buyer can cancel and take the money back.' }
+      ? { kind: 'accept', role: 'supplier', text: 'The money is locked. Now the supplier accepts the order.' }
+      : { kind: 'accept_late', role: 'buyer', text: 'The supplier did not accept in time. The buyer can cancel and take the money back.' }
   }
-  if (order.unpaid > 0n) return { role: 'supplier', text: 'There is money waiting for the supplier. They can collect it.' }
+  if (order.unpaid > 0n) return { kind: 'collect', role: 'supplier', text: 'There is money waiting for the supplier. They can collect it.' }
   if (order.status !== 'Accepted') return null
 
   for (const r of receipts) {
     if (r.state === 'Settled') continue
     if (r.state === 'Claimed' && now < windowEnd(order, r))
-      return { role: 'receiver', text: 'The supplier says goods were delivered. The store keeper answers with what they counted.' }
+      return { kind: 'answer_claim', role: 'receiver', receipt: r.number, text: 'The supplier says goods were delivered. The store keeper answers with what they counted.' }
     if (r.state !== 'Pending' && now < rulingEnd(order, r))
       return {
+        kind: r.state === 'Disputed' ? 'rule_dispute' : 'rule_claim',
         role: 'arbiter',
+        receipt: r.number,
         text:
           r.state === 'Disputed'
             ? 'The count is disputed. The arbiter decides how many arrived.'
@@ -125,29 +145,34 @@ export function nextStep(order: OrderView, receipts: ReceiptView[], now: number,
     const at = settleableAt(order, r)!
     if (now < at)
       return {
+        kind: 'dispute_window',
         role: 'buyer',
+        receipt: r.number,
         text: 'The count is in. If it is wrong, the buyer or the supplier can dispute it now. If neither does, it can be made final in',
         waitUntil: at,
       }
-    return { role: 'buyer', text: 'Time is up on this count. Anyone on the order can now press Settle to make it final.' }
+    return { kind: 'settle', role: 'buyer', receipt: r.number, text: 'Time is up on this count. Anyone on the order can now press Settle to make it final.' }
   }
 
   const arrived = someArrived(receipts)
   if (now <= order.deadline)
     return arrived
       ? {
+          kind: 'more_goods',
           role: 'buyer',
           text: `The supplier has been paid for what arrived. More can still come. If nothing does, the buyer can take back ${rest} in`,
           waitUntil: claimsUntil(order) + 1,
         }
-      : { role: 'receiver', text: 'The goods are on their way. When they arrive, the store keeper counts them.' }
+      : { kind: 'goods', role: 'receiver', text: 'The goods are on their way. When they arrive, the store keeper counts them.' }
   if (now <= claimsUntil(order))
     return {
+      kind: 'claim_period',
       role: 'supplier',
       text: 'The time to deliver is over. The supplier can still claim a delivery that nobody counted, for another',
       waitUntil: claimsUntil(order) + 1,
     }
   return {
+    kind: 'reclaim',
     role: 'buyer',
     text: arrived
       ? `The time to deliver is over. The buyer can now take back ${rest}, for what did not arrive.`
