@@ -178,7 +178,7 @@ Place another order and pick one.
 | An advance | Choose 30% up front when placing the order | The supplier is paid 3,000 on accepting; deliveries pay it off first |
 | Cancel | Place an order and, before accepting, cancel as the buyer | The buyer gets everything back |
 
-![The clerk answering a question in French](docs/images/8-the-clerk-in-french.jpg)
+![The clerk answering a typed question](docs/images/8-ask-the-clerk.jpg)
 
 ## Use your own wallet
 
