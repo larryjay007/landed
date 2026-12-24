@@ -118,6 +118,7 @@ the demo. Do them after it.
 - [ ] **3.23 (S)** Show the date as well as the time in an order's history.
 - [ ] **3.24 (S)** Put the order number in the browser tab's title, so several tabs can be told apart.
 - [ ] **3.25 (S)** A tab icon, and a title, description and picture for when the link is shared.
+- [ ] **3.26 (M)** A simple phone screen for the store keeper who opens an order link: one question ("how many arrived?"), one number, one button.
 
 ## Phase 4: Operations
 
@@ -186,6 +187,7 @@ AI may prepare or explain. It never decides a quantity or moves money on its own
 - [ ] **7.9 (M) Idea: a small client library**, so shipping or stock software can create orders and record counts. Start when someone outside this repository wants to use it.
 - [ ] **7.10 (L) Idea: borrow against a locked order.** The money is visibly locked, so a supplier could point their payout at a factory or lender in exchange for working capital. Contract change.
 - [ ] **7.11 (M) Idea: a supplier's track record**, from completed and disputed orders. Needs 3.4, and works against 7.3, so decide the two together.
+- [ ] **7.16 (M) Idea: a fee, so the project can earn.** Not decided. Charged only on money that reaches a supplier. It changes the contract, so decide it before the independent review (2.10).
 
 ### Decided against
 
@@ -200,6 +202,7 @@ AI may prepare or explain. It never decides a quantity or moves money on its own
 
 Newest first. One line per contribution: date, what changed, which item(s), who or what.
 
+- 2026-12-24: drew a concept of the finished homepage; two things in it were not listed yet. Items: 3.26 and 7.16 added.
 - 2026-12-24: cancel and take-back tried with the real wallet; fixed "Place another" sending a visitor with no wallet to the wallet page; listed what a walk through the site showed to be missing. Items: 0.11 and 3.15 to 3.25 added.
 - 2026-12-24: first run with the real Varial wallet; clearer wording on the order page and home page for what it showed to be confusing. Items: 3.1 and 3.14 done.
 - 2026-12-22: wallet mode; fixed a token refusal shown as "deadline passed" and another token shown as TUSDC; edge cases written down. Items: 3.1 and 7.12 started; 3.6, 3.11, 3.12, 3.13 done.
