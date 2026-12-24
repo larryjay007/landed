@@ -50,7 +50,7 @@ Rust, `soroban-sdk 30.0.0`, `#![no_std]`, `stellar-cli 30` | `proptest` + `scrip
 
 ## Known limits that shape design
 
-An untouched order's storage can expire after about a month. History comes from RPC events, kept about seven days. Testnet only. Unaudited. The app places one-line orders (the contract allows 20). With the real Varial extension, only one order (placed to collected, through a delivery claim) has been clicked through. Tested only with our own test token.
+An untouched order's storage can expire after about a month. History comes from RPC events, kept about seven days. Testnet only. Unaudited. The app places one-line orders (the contract allows 20). With the real Varial extension, an order through a delivery claim to collect and take-back, and a cancel, have been clicked through; recording a count and disputes have not. Tested only with our own test token.
 
 ## Changing a decision here
 

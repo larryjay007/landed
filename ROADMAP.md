@@ -50,6 +50,7 @@ Goal: a judge who clones the repository sees a working, honest, checkable projec
 - [ ] **0.8 (S)** Feature freeze on 27 December: after that, only fixes found by 0.5.
 - [ ] **0.9 (S)** Submission text and, if time allows, a two-minute video (scenario B, the transaction on the explorer, the trust model in one sentence). The video uses a labelled synthetic voice.
 - [ ] **0.10 (S)** Final read of the README against the chain: every address, hash and figure.
+- [ ] **0.11 (S)** Retake the README's screenshots: they still show the wording from before 24 December.
 
 ## Phase 1: Repository health
 
@@ -86,7 +87,7 @@ Goal: the contract is ready for an independent review. Every rule below is teste
 
 Goal: a real person can use it with their own wallet and a real order.
 
-- [x] **3.1 (L)** Connect a real wallet (FR-14). Needs a design note: which wallet kit, how the demo mode and wallet mode coexist, what is signed where. 2026-12-22: built with Varial (`docs/WALLET.md`) and run on testnet with a stand-in wallet. Done 2026-12-24: an order placed, accepted, delivery claimed and answered, settled and collected with the real extension (testnet order 71). Not yet tried with it: recording a count directly, disputes, cancel, take-back.
+- [x] **3.1 (L)** Connect a real wallet (FR-14). Needs a design note: which wallet kit, how the demo mode and wallet mode coexist, what is signed where. 2026-12-22: built with Varial (`docs/WALLET.md`) and run on testnet with a stand-in wallet. Done 2026-12-24: an order placed, accepted, delivery claimed and answered, settled and collected with the real extension (testnet order 71). The same day, take-back (order 71) and cancel (order 70). Not yet tried with it: recording a count directly, disputes.
 - [ ] **3.2 (M)** Multi-line orders in `NewOrder` (FR-15), up to the contract's 20.
 - [ ] **3.3 (M)** Restore an expired order from the app (FR-19), once 2.1 has decided how.
 - [ ] **3.4 (M)** Read an order's history from the chain's state when events have expired (FR-18), so the page shows what happened, not only the current state.
@@ -100,6 +101,23 @@ Goal: a real person can use it with their own wallet and a real order.
 - [x] **3.12 (S)** Show no amounts and no buttons for an order that locks a token other than the test dollar, and name the item on every button when an order has several. Done 2026-12-22.
 - [x] **3.13 (M)** Write down what can go wrong and what happens, with the evidence (`docs/EDGE_CASES.md`). Done 2026-12-22.
 - [x] **3.14 (S)** Plain words for first-time visitors, from the first real wallet test: say which clock is running and for what, explain what each of the four people does, name the money the buyer can take back and when, and make the supplier's backup delivery claim look like a backup. Done 2026-12-24.
+
+### Found by walking through the site (useful, not needed for the demo)
+
+Noticed on 24 December, from the first real wallet test and a walk through the published site. None of these blocks
+the demo. Do them after it.
+
+- [ ] **3.15 (S)** Open an order by its number from the home page. Today you need the link, or you edit the address by hand.
+- [ ] **3.16 (M)** "My orders": list the orders a connected wallet is part of, with its role and whose turn it is. Needs a way to read past what the events keep (3.4).
+- [ ] **3.17 (S)** When it is someone else's turn, or the wallet is not on the order, say which account to switch to, by role and short address.
+- [ ] **3.18 (S)** Right after locking the money, tell the buyer to send the link to the other three, and put the copy button there.
+- [ ] **3.19 (S)** A cancelled order should end like a finished one: a plain closing line and a button to place another.
+- [ ] **3.20 (S)** "No order has this id" offers only "Try again". Add a way back to the home page and to another order.
+- [ ] **3.21 (S)** A few steps on the wallet page itself: install Varial, switch to Testnet, make the other accounts.
+- [ ] **3.22 (S)** Say what TUSDC is where it first appears on the order page: a test dollar with no value.
+- [ ] **3.23 (S)** Show the date as well as the time in an order's history.
+- [ ] **3.24 (S)** Put the order number in the browser tab's title, so several tabs can be told apart.
+- [ ] **3.25 (S)** A tab icon, and a title, description and picture for when the link is shared.
 
 ## Phase 4: Operations
 
@@ -182,6 +200,7 @@ AI may prepare or explain. It never decides a quantity or moves money on its own
 
 Newest first. One line per contribution: date, what changed, which item(s), who or what.
 
+- 2026-12-24: cancel and take-back tried with the real wallet; fixed "Place another" sending a visitor with no wallet to the wallet page; listed what a walk through the site showed to be missing. Items: 0.11 and 3.15 to 3.25 added.
 - 2026-12-24: first run with the real Varial wallet; clearer wording on the order page and home page for what it showed to be confusing. Items: 3.1 and 3.14 done.
 - 2026-12-22: wallet mode; fixed a token refusal shown as "deadline passed" and another token shown as TUSDC; edge cases written down. Items: 3.1 and 7.12 started; 3.6, 3.11, 3.12, 3.13 done.
 - 2026-12-22: added what the supplier must see before accepting, and three AI helper ideas for after the hackathon; README tells suppliers to accept before shipping. Items: 7.12 to 7.15 added.

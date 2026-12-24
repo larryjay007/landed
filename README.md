@@ -181,8 +181,8 @@ deadline. Ship only after accepting.
 
 This mode has been used on testnet with the real Varial extension: on 24 December an order was placed and accepted,
 the supplier claimed delivery, the store keeper answered that 92 of 100 had arrived, and the supplier settled and
-collected 9,200. The store keeper's own **Record the count**, disputes, cancelling and taking the money back have not
-yet been clicked through with Varial. Design: [`docs/WALLET.md`](docs/WALLET.md). Every case it handles, and every
+collected 9,200. The buyer also took the last 800 back, and cancelled a second order that nobody
+accepted. The store keeper's own **Record the count** and disputes have not yet been clicked through with Varial. Design: [`docs/WALLET.md`](docs/WALLET.md). Every case it handles, and every
 one it does not: [`docs/EDGE_CASES.md`](docs/EDGE_CASES.md).
 
 ## Run it on your machine
