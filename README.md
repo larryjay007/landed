@@ -135,7 +135,8 @@ The page switches you to the supplier. Press **Accept**.
 
 ### 4. Count what arrived (store keeper)
 
-Type **92** and press **Record the count**.
+Type **92** and press **Record the count**. Or tell the clerk, in the box lower down: "92 arrived, 8 of them are broken"
+gets you a **Record 84** button. Nothing is recorded until you press it.
 
 ![The store keeper counts 92](docs/images/4-store-keeper-counts.jpg)
 
@@ -145,9 +146,11 @@ For one minute the buyer or the supplier can press **Dispute it**. Do nothing to
 
 ![Time to dispute](docs/images/5-time-to-dispute.jpg)
 
-### 6. Settle and collect
+### 6. The supplier is paid
 
-When the minute is up press **Settle**, then, as the supplier, press **Collect**. The supplier now has 9,200.
+When the minute is up the clerk makes the count final and sends the money. Wait about fifteen seconds and press nothing:
+the supplier now has 9,200. If the clerk cannot be reached, the page gives you **Settle** and then **Collect**, which do
+the same.
 
 ![The supplier collects](docs/images/6-collect.jpg)
 
@@ -165,7 +168,8 @@ Place another order and pick one.
 | Try | How | What you should see |
 |---|---|---|
 | A dispute | After the store keeper's count, as the supplier or buyer press **Dispute it**, then as the arbiter **Decide** a number | The money follows the arbiter's number |
-| A silent arbiter | Dispute, then wait two minutes without deciding, then **Settle** | The store keeper's count stands |
+| A silent arbiter | Dispute, then wait two minutes without deciding | The store keeper's count stands and is paid |
+| The clerk | Under **Ask about this order** pick a language and press a question, or type your own | An answer with this order's real figures, in that language |
 | Forgotten delivery | As the supplier use **I delivered, and nobody counted it**, then answer as the store keeper | Paid only if someone other than the supplier confirms |
 | An advance | Choose 30% up front when placing the order | The supplier is paid 3,000 on accepting; deliveries pay it off first |
 | Cancel | Place an order and, before accepting, cancel as the buyer | The buyer gets everything back |
@@ -437,12 +441,14 @@ CI runs the Rust checks, the app's tests and build, the verifier's tests and a c
 - **The contract cannot see the goods.** It enforces what the receiver records. Choose a receiver both sides trust,
   such as a clearing agent or an inspection company. If the buyer is their own receiver, the supplier is trusting
   the buyer's count.
-- **Someone has to be watching.** A wrong count stands if neither side disputes it in time, and a real delivery is
+- **Someone has to be watching.** The clerk settles and pays out, but it warns nobody. A wrong count stands if neither side disputes it in time, and a real delivery is
   not paid if the receiver and the arbiter both ignore the supplier's claim. Choose windows long enough for people
   to notice and answer: days, on a real order. The scenarios above use one minute so they finish.
 - **An advance is at risk.** A supplier who accepts and never ships keeps it. That is the most a buyer can lose this
   way, and it is the buyer who chooses the size.
 - **The arbiter is trusted** to rule fairly when they do rule.
+- **The clerk's languages.** French, Arabic, Chinese, Yoruba and Nigerian Pidgin were written with AI help and no speaker
+  has checked them yet. What you type to it is read by a free Google AI model, so do not type anything private.
 - **Quantity only.** Landed does not judge quality. A receiver should count only the goods they accept.
 - **Suppliers: accept first, then ship.** Before you accept, the buyer can cancel and take everything back. Before
   accepting, check the deadline and who the receiver and arbiter are: the contract lets the buyer be their own

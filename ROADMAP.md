@@ -178,7 +178,7 @@ or not) before the independent review (2.10), or the review has to be repeated. 
 
 AI may prepare or explain. It never decides a quantity or moves money on its own authority.
 
-- [~] **7.17 (L) The order clerk.** On the order page: answers questions in six languages, turns "92 came, 8 of them broken" into a "Record 84" button, and settles and pays out when the time is up. The model only sorts messages; the sentences are written in advance (`docs/CLERK.md`). 2026-12-24: built and tried on testnet from a local machine (orders 76 to 80). Left: host its server, then describe it in the README's walkthrough.
+- [~] **7.17 (L) The order clerk.** On the order page: answers questions in six languages, turns "92 came, 8 of them broken" into a "Record 84" button, and settles and pays out when the time is up. The model only sorts messages; the sentences are written in advance (`docs/CLERK.md`). 2026-12-24: built and tried on testnet from a local machine (orders 76 to 80), then hosted and tried on the live site (order 81: 84 counted, 8,400 paid with nothing pressed). Left: new README screenshots that show it.
 - [ ] **7.18 (S) Have a speaker read each of the clerk's languages.** French, Arabic, Chinese, Yoruba and Nigerian Pidgin were written with AI help and the page says they are unchecked. Done when: each `readBySpeaker` in `app/src/clerk/words/` is true.
 - [ ] **7.13 (M) Idea: read the supplier's invoice.** A photo or PDF of a proforma invoice fills in the order. The buyer checks every figure and signs.
 - [ ] **7.14 (M) Idea: help the arbiter.** Put a dispute's counts, notes and photos into a short summary. The arbiter decides.
@@ -204,6 +204,7 @@ AI may prepare or explain. It never decides a quantity or moves money on its own
 
 Newest first. One line per contribution: date, what changed, which item(s), who or what.
 
+- 2026-12-24: the clerk's server is hosted and the live site uses it; README walkthrough updated. Item: 7.17.
 - 2026-12-24: the order clerk: questions in six languages, a message turned into a count button, and automatic settling and payout. Items: 7.17 and 7.5 started, 7.18 added.
 - 2026-12-24: drew a concept of the finished homepage; two things in it were not listed yet. Items: 3.26 and 7.16 added.
 - 2026-12-24: cancel and take-back tried with the real wallet; fixed "Place another" sending a visitor with no wallet to the wallet page; listed what a walk through the site showed to be missing. Items: 0.11 and 3.15 to 3.25 added.
