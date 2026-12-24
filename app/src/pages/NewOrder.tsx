@@ -130,8 +130,8 @@ export function NewOrder() {
         </select>
         <small>
           {timing === 'demo'
-            ? 'Delivery within 4 minutes, 1 minute to dispute a count, 2 minutes for the arbiter. You can see the whole thing today.'
-            : 'Delivery within 30 days, 3 days to dispute a count, 7 days for the arbiter.'}
+            ? 'Delivery within 4 minutes, 1 minute to dispute a count, 2 minutes for the arbiter to decide. You can see the whole thing today.'
+            : 'Delivery within 30 days, 3 days to dispute a count, 7 days for the arbiter to decide.'}
         </small>
       </label>
       {problem ? (

@@ -16,6 +16,15 @@ export const roleNames: Record<Role, string> = {
   arbiter: 'Arbiter',
 }
 
+/** What each person does, to follow their name: "The arbiter steps in only if…". */
+export const roleJobs: Record<Role, string> = {
+  buyer: 'locks the money for the order, and gets back whatever is not owed for goods that arrived.',
+  supplier: 'sees the money is locked, accepts, delivers the goods, and is paid for the number that arrived.',
+  receiver: 'counts the goods when they arrive. This is someone both sides trust, such as a clearing agent or an inspector.',
+  arbiter:
+    'steps in only if there is a disagreement: a count is disputed, or nobody answers when the supplier says they delivered. They decide how many arrived. They cannot take or move the money.',
+}
+
 // Tied to the contract's address: after a redeploy the old accounts hold the wrong token.
 const storageKey = `landed-demo:${landedId}`
 

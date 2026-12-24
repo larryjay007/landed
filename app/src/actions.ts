@@ -94,8 +94,14 @@ export interface Step {
   waitUntil?: number
 }
 
-/** The most useful thing that can happen next, for guiding someone through the demo. */
-export function nextStep(order: OrderView, receipts: ReceiptView[], now: number): Step | null {
+/** Whether any goods have been counted and made final. */
+export const someArrived = (receipts: ReceiptView[]) => receipts.some((r) => r.state === 'Settled' && r.qtyFinal > 0n)
+
+/**
+ * The most useful thing that can happen next, in words for someone who has never seen an order.
+ * `rest` names the money the buyer would take back. A text with `waitUntil` ends where the time goes.
+ */
+export function nextStep(order: OrderView, receipts: ReceiptView[], now: number, rest = 'the rest of the money'): Step | null {
   if (order.status === 'Funded') {
     return now <= order.acceptBy
       ? { role: 'supplier', text: 'The money is locked. Now the supplier accepts the order.' }
@@ -120,31 +126,31 @@ export function nextStep(order: OrderView, receipts: ReceiptView[], now: number)
     if (now < at)
       return {
         role: 'buyer',
-        text: 'The count is in. The buyer or the supplier can dispute it now. If neither does, it becomes final.',
+        text: 'The count is in. If it is wrong, the buyer or the supplier can dispute it now. If neither does, it can be made final in',
         waitUntil: at,
       }
-    return { role: 'buyer', text: 'Time is up on this count. Settle it to make it final.' }
+    return { role: 'buyer', text: 'Time is up on this count. Anyone on the order can now press Settle to make it final.' }
   }
 
-  const arrived = receipts.some((r) => r.state === 'Settled' && r.qtyFinal > 0n)
+  const arrived = someArrived(receipts)
   if (now <= order.deadline)
     return arrived
       ? {
           role: 'buyer',
-          text: 'The supplier is paid for what arrived. If nothing else comes, the buyer can take back the money for the rest in',
+          text: `The supplier has been paid for what arrived. More can still come. If nothing does, the buyer can take back ${rest} in`,
           waitUntil: claimsUntil(order) + 1,
         }
       : { role: 'receiver', text: 'The goods are on their way. When they arrive, the store keeper counts them.' }
   if (now <= claimsUntil(order))
     return {
       role: 'supplier',
-      text: 'The deadline has passed. The supplier has a moment to claim a delivery nobody counted.',
+      text: 'The time to deliver is over. The supplier can still claim a delivery that nobody counted, for another',
       waitUntil: claimsUntil(order) + 1,
     }
   return {
     role: 'buyer',
     text: arrived
-      ? 'The time to deliver is over. The buyer takes back the money for whatever did not arrive.'
+      ? `The time to deliver is over. The buyer can now take back ${rest}, for what did not arrive.`
       : 'The time to deliver ran out before any goods were counted. The buyer can take all the money back.',
   }
 }

@@ -1,5 +1,6 @@
 import recorded from '../../../deployments/scenarios.json'
 import { txLink } from '../chain'
+import { roleJobs, roleNames, roles } from '../demo'
 
 const figure = (whole: string) => Number(whole).toLocaleString('en-US')
 
@@ -50,6 +51,17 @@ export function Home() {
             With your own wallet, four people use their own accounts. Test money only.
           </span>
         </div>
+      </section>
+
+      <section>
+        <h2>Who does what</h2>
+        <ul className="people">
+          {roles.map((role) => (
+            <li key={role}>
+              The <b>{roleNames[role].toLowerCase()}</b> {roleJobs[role]}
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section>

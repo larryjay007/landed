@@ -78,4 +78,4 @@ in `app/src`, or "tried", meaning it was done by hand on testnet with a stand-in
 
 - **Orders are public.** Labels, prices, quantities and addresses can be read by anyone (ROADMAP 7.3).
 - **Quality.** Landed counts quantity. A store keeper should count only goods they accept.
-- **The real Varial extension** has not been clicked through; a stand-in that speaks its messages has.
+- **The real Varial extension** has been clicked through for one order (placed, accepted, delivery claimed and answered, settled, collected, 24 December). Recording a count directly, disputes, cancel and take-back have not been tried with it.

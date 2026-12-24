@@ -179,8 +179,10 @@ For four real people, or four accounts of your own.
 **Before accepting, a supplier should open "Who is on this order"** and check the store keeper, the arbiter and the
 deadline. Ship only after accepting.
 
-This mode was built and run on testnet with a stand-in that speaks the wallet's messages. It has not yet been clicked
-through with the real Varial extension. Design: [`docs/WALLET.md`](docs/WALLET.md). Every case it handles, and every
+This mode has been used on testnet with the real Varial extension: on 24 December an order was placed and accepted,
+the supplier claimed delivery, the store keeper answered that 92 of 100 had arrived, and the supplier settled and
+collected 9,200. The store keeper's own **Record the count**, disputes, cancelling and taking the money back have not
+yet been clicked through with Varial. Design: [`docs/WALLET.md`](docs/WALLET.md). Every case it handles, and every
 one it does not: [`docs/EDGE_CASES.md`](docs/EDGE_CASES.md).
 
 ## Run it on your machine

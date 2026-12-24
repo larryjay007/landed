@@ -168,7 +168,8 @@ describe('the next step shown to a visitor', () => {
     const settled = [receipt({ state: 'Settled', qtyFinal: 92_000n })]
     const step = nextStep(order(), settled, 700)
     expect(step?.text).not.toMatch(/on their way/)
-    expect(step?.text).toMatch(/rest/)
+    expect(step?.text).toMatch(/has been paid for what arrived/)
+    expect(nextStep(order(), settled, 700, '800 TUSDC')?.text).toMatch(/take back 800 TUSDC in$/)
     expect(step?.role).toBe('buyer')
     expect(step?.waitUntil).toBe(DEADLINE + WINDOW + 1)
   })
@@ -181,6 +182,11 @@ describe('the next step shown to a visitor', () => {
   it('says why all the money is coming back when the time ran out before anything was counted', () => {
     const step = nextStep(order(), [], DEADLINE + WINDOW + 1)
     expect(step?.text).toMatch(/ran out before any goods were counted/)
+  })
+
+  it('names the money the buyer can take back once the time is over', () => {
+    const settled = [receipt({ state: 'Settled', qtyFinal: 92_000n })]
+    expect(nextStep(order(), settled, DEADLINE + WINDOW + 1, '800 TUSDC')?.text).toMatch(/can now take back 800 TUSDC/)
   })
 
   it('has nothing to say once everything is done', () => {

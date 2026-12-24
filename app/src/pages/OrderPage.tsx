@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { type Action, type Role, actionsFor, nextStep, settleableAt } from '../actions'
+import { type Action, type Role, actionsFor, nextStep, settleableAt, someArrived } from '../actions'
 import {
   type HistoryEntry,
   type OrderData,
@@ -12,7 +12,7 @@ import {
   tokenId,
   txLink,
 } from '../chain'
-import { loadCast, roleNames, roles } from '../demo'
+import { loadCast, roleJobs, roleNames, roles } from '../demo'
 import { formatMoney, formatQty, parseQty } from '../money'
 import { readable } from '../errors'
 import { useWalletAddress, walletSigner } from '../wallet'
@@ -42,6 +42,9 @@ function duration(seconds: number) {
   return `${s} s`
 }
 
+/** What is still locked: neither owed to the supplier nor returned to the buyer. */
+const heldFor = (order: OrderData['order']) => order.funded - order.paid - order.refunded
+
 export function OrderPage({ id }: { id: number }) {
   const [data, setData] = useState<OrderData | null>(null)
   const [history, setHistory] = useState<HistoryEntry[]>([])
@@ -53,7 +56,7 @@ export function OrderPage({ id }: { id: number }) {
   const cast = useRef(loadCast()).current
   const me = useWalletAddress()
   const [account] = useAccount(me)
-  const step = data ? nextStep(data.view, data.receiptViews, now) : null
+  const step = data ? nextStep(data.view, data.receiptViews, now, `${formatMoney(heldFor(data.order))} ${tokenCode}`) : null
 
   // Whenever it becomes someone else's turn, the visitor becomes that person. They can still tap
   // another name; that choice holds until the order moves on.
@@ -127,7 +130,7 @@ export function OrderPage({ id }: { id: number }) {
   const actions = shown ? actionsFor(shown, view, receiptViews, now) : []
   // A wallet supplier cannot be paid until their account can hold the token.
   const notReady = !demo && (!account?.funded || (shown === 'supplier' && !account.holdsToken))
-  const held = order.funded - order.paid - order.refunded
+  const held = heldFor(order)
   const collected = order.paid - order.unpaid
 
   async function run(action: Action, qty: bigint | null) {
@@ -175,21 +178,11 @@ export function OrderPage({ id }: { id: number }) {
         </span>
       </div>
 
-      {(view.status === 'Funded' || view.status === 'Accepted') && (
-        <p className="timer">
-          {view.deadline > now + LEDGER_MARGIN ? (
-            <>
-              Time left to deliver: <b>{duration(view.deadline - now - LEDGER_MARGIN)}</b>
-            </>
-          ) : (
-            'The time to deliver is over.'
-          )}
-        </p>
-      )}
+      <TimeLeft data={data} now={now + LEDGER_MARGIN} />
 
       <div className="money">
         <Figure label="Locked for this order" value={order.funded} />
-        <Figure label="Still held" value={held} tone="held" />
+        <Figure label="Still locked" value={held} tone="held" />
         <Figure label="Supplier has received" value={collected} tone="good" note={order.unpaid > 0n ? `${formatMoney(order.unpaid)} more waiting to be collected` : undefined} />
         <Figure label="Buyer got back" value={order.refunded} tone="back" />
       </div>
@@ -227,7 +220,7 @@ export function OrderPage({ id }: { id: number }) {
       {!step && view.status === 'Closed' && (
         <div className="next done">
           <p>This order is finished. Every amount above is read from the contract.</p>
-          <a className="button" href="#/try">
+          <a className="button" href={demo ? '#/try' : '#/wallet'}>
             Place another
           </a>
         </div>
@@ -246,9 +239,17 @@ export function OrderPage({ id }: { id: number }) {
             <p className="who">
               You are the <b>{roleNames[shown].toLowerCase()}</b>
               {demo ? ' now. Tap a name above to be someone else.' : ' on this order.'}
+              <small>
+                The {roleNames[shown].toLowerCase()} {roleJobs[shown]}
+              </small>
             </p>
             {!demo && <Prepare holds={shown === 'supplier' || shown === 'buyer'} />}
-            {actions.length === 0 && <p className="muted">Nothing for the {roleNames[shown].toLowerCase()} to do right now.</p>}
+            {actions.length === 0 && (
+              <p className="muted">
+                Nothing for you to do right now.
+                {step && step.waitUntil === undefined && step.role !== shown && ` It is the ${roleNames[step.role].toLowerCase()}’s turn.`}
+              </p>
+            )}
             {actions.map((action) => (
               <ActionCard key={JSON.stringify(action)} action={action} data={data} role={shown} demo={demo} busy={busy || notReady} run={run} />
             ))}
@@ -287,7 +288,7 @@ export function OrderPage({ id }: { id: number }) {
                     {r.state === 'Settled' && <><b>{formatQty(raw.qty_final)}</b> arrived{raw.qty_final !== raw.qty_counted && ` (the count was ${formatQty(raw.qty_counted)})`}</>}
                   </span>
                   <span className={`chip ${r.state.toLowerCase()}`}>
-                    {r.state === 'Settled' ? 'Final' : at !== null && at > now ? duration(at - now) : 'Ready to settle'}
+                    {r.state === 'Settled' ? 'Final' : at !== null && at > now ? `${duration(at - now)} left` : 'Ready to settle'}
                   </span>
                 </li>
               )
@@ -298,7 +299,7 @@ export function OrderPage({ id }: { id: number }) {
 
       {history.length > 0 && (
         <section>
-          <h2>What happened, on chain</h2>
+          <h2>What happened, recorded on Stellar</h2>
           <ol className="history">
             {history.map((event) => (
               <li key={event.id}>
@@ -313,6 +314,32 @@ export function OrderPage({ id }: { id: number }) {
         </section>
       )}
     </div>
+  )
+}
+
+/** The clock that matters now: first the time to accept, then the time to deliver what is still missing. */
+function TimeLeft({ data, now }: { data: OrderData; now: number }) {
+  const { order, view, receiptViews } = data
+  if (view.status === 'Funded')
+    return (
+      <p className="timer">
+        {view.acceptBy > now ? (
+          <>
+            Time left for the supplier to accept: <b>{duration(view.acceptBy - now)}</b>
+          </>
+        ) : (
+          'The supplier did not accept in time.'
+        )}
+      </p>
+    )
+  if (view.status !== 'Accepted') return null
+  if (view.deadline <= now) return <p className="timer">The time to deliver is over.</p>
+  const [only] = order.lines
+  const missing = order.lines.length === 1 && only!.qty_ordered > only!.qty_settled ? `the other ${formatQty(only!.qty_ordered - only!.qty_settled)}` : 'the rest'
+  return (
+    <p className="timer">
+      Time left to deliver{someArrived(receiptViews) && ` ${missing}`}: <b>{duration(view.deadline - now)}</b>
+    </p>
   )
 }
 
@@ -345,7 +372,7 @@ function ActionCard({ action, data, role, demo, busy, run }: { action: Action; d
     </div>
   )
 
-  const withQty = (title: string, detail: string, button: string, zeroOk: boolean) => (
+  const withQty = (title: string, detail: string, button: string, zeroOk: boolean, backup = false) => (
     <form
       className="act"
       onSubmit={(e) => {
@@ -361,7 +388,7 @@ function ActionCard({ action, data, role, demo, busy, run }: { action: Action; d
         <p>{detail}</p>
         <input inputMode="decimal" placeholder="How many?" aria-label="How many?" value={text} onChange={(e) => setText(e.target.value)} />
       </div>
-      <button className="button primary" disabled={busy || qty === null || (!zeroOk && qty === 0n)}>
+      <button className={backup ? 'button' : 'button primary'} disabled={busy || qty === null || (!zeroOk && qty === 0n)}>
         {button}
       </button>
     </form>
@@ -379,7 +406,7 @@ function ActionCard({ action, data, role, demo, busy, run }: { action: Action; d
     case 'record':
       return withQty('Count what arrived', `Count only what is in front of you and in good condition.${demo ? ' Try 92.' : ''}`, 'Record the count', false)
     case 'claim':
-      return withQty('I delivered, and nobody counted it', 'The store keeper will be asked to confirm. You are not paid on your word alone.', 'Claim delivery', false)
+      return withQty('I delivered, and nobody counted it', 'Only if you need it. Normally the store keeper counts first, so give them time. If they have not, say how many you delivered and they will be asked to confirm. You are not paid on your word alone.', 'Claim delivery', false, true)
     case 'answer':
       return withQty('The supplier says they delivered', `They say ${formatQty(receipt!.qty_claimed)}. How many did you actually receive? Enter 0 if nothing came.`, 'Answer', true)
     case 'rule':
@@ -387,7 +414,20 @@ function ActionCard({ action, data, role, demo, busy, run }: { action: Action; d
     case 'dispute':
       return simple(role === 'buyer' ? 'That count is too high' : 'That count is too low', `The store keeper counted ${formatQty(receipt!.qty_counted)}. If that is wrong, send it to the arbiter before the time runs out.`, 'Dispute it')
     case 'settle':
-      return simple('Settle this count', receipt!.state.tag === 'Claimed' ? 'Nobody confirmed this delivery in time, so nothing is owed for it. Anyone can close it.' : `Time is up, so the count of ${formatQty(receipt!.qty_counted)} stands. Anyone can make it final.`, 'Settle')
+      return simple('Settle this count', settleReason(receipt!), 'Settle')
+  }
+}
+
+/** Why a count can be made final now, by anyone. */
+function settleReason(receipt: OrderData['receipts'][number]): string {
+  const counted = formatQty(receipt.qty_counted)
+  switch (receipt.state.tag) {
+    case 'Claimed':
+      return 'Nobody confirmed this delivery in time, so nothing is owed for it. Anyone can close it.'
+    case 'Disputed':
+      return `The arbiter did not decide in time, so the store keeper’s count of ${counted} stands. Anyone can make it final, and then the supplier is owed for it.`
+    default:
+      return `Nobody disputed the count of ${counted} in time, so it stands. Anyone can make it final, and then the supplier is owed for it.`
   }
 }
 

@@ -86,7 +86,7 @@ export function WalletOrder() {
       </div>
       {address('Supplier’s address', supplier, setSupplier, 'Who is paid for what arrives.')}
       {address('Store keeper’s address', receiver, setReceiver, 'Who counts the goods: a clearing agent or inspector both sides trust.')}
-      {address('Arbiter’s address', arbiter, setArbiter, 'Who decides a disputed count. A fourth person.')}
+      {address('Arbiter’s address', arbiter, setArbiter, 'Decides how many arrived, only if you and the supplier disagree. Someone else you both trust.')}
       {buyerCountsOwnGoods(parties) && (
         <p className="warning">You are your own store keeper. Your supplier has to trust your count, and may refuse the order.</p>
       )}
@@ -110,7 +110,7 @@ export function WalletOrder() {
         </select>
         <small>
           {span(t.acceptIn)} to accept, {span(t.deadlineIn)} to deliver, {span(t.disputeWindow)} to dispute a count,{' '}
-          {span(t.rulingWindow)} for the arbiter. Goods counted after the deadline are not paid, so allow for delays.
+          {span(t.rulingWindow)} for the arbiter to decide. Goods counted after the deadline are not paid, so allow for delays.
         </small>
       </label>
       {problem ? (

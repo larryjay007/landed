@@ -86,7 +86,7 @@ Goal: the contract is ready for an independent review. Every rule below is teste
 
 Goal: a real person can use it with their own wallet and a real order.
 
-- [~] **3.1 (L)** Connect a real wallet (FR-14). Needs a design note: which wallet kit, how the demo mode and wallet mode coexist, what is signed where. 2026-12-22: built with Varial (`docs/WALLET.md`) and run on testnet with a stand-in wallet. Left: click through once with the real extension.
+- [x] **3.1 (L)** Connect a real wallet (FR-14). Needs a design note: which wallet kit, how the demo mode and wallet mode coexist, what is signed where. 2026-12-22: built with Varial (`docs/WALLET.md`) and run on testnet with a stand-in wallet. Done 2026-12-24: an order placed, accepted, delivery claimed and answered, settled and collected with the real extension (testnet order 71). Not yet tried with it: recording a count directly, disputes, cancel, take-back.
 - [ ] **3.2 (M)** Multi-line orders in `NewOrder` (FR-15), up to the contract's 20.
 - [ ] **3.3 (M)** Restore an expired order from the app (FR-19), once 2.1 has decided how.
 - [ ] **3.4 (M)** Read an order's history from the chain's state when events have expired (FR-18), so the page shows what happened, not only the current state.
@@ -99,6 +99,7 @@ Goal: a real person can use it with their own wallet and a real order.
 - [x] **3.11 (S)** A "copy link to this order" button. Done 2026-12-22.
 - [x] **3.12 (S)** Show no amounts and no buttons for an order that locks a token other than the test dollar, and name the item on every button when an order has several. Done 2026-12-22.
 - [x] **3.13 (M)** Write down what can go wrong and what happens, with the evidence (`docs/EDGE_CASES.md`). Done 2026-12-22.
+- [x] **3.14 (S)** Plain words for first-time visitors, from the first real wallet test: say which clock is running and for what, explain what each of the four people does, name the money the buyer can take back and when, and make the supplier's backup delivery claim look like a backup. Done 2026-12-24.
 
 ## Phase 4: Operations
 
@@ -181,6 +182,7 @@ AI may prepare or explain. It never decides a quantity or moves money on its own
 
 Newest first. One line per contribution: date, what changed, which item(s), who or what.
 
+- 2026-12-24: first run with the real Varial wallet; clearer wording on the order page and home page for what it showed to be confusing. Items: 3.1 and 3.14 done.
 - 2026-12-22: wallet mode; fixed a token refusal shown as "deadline passed" and another token shown as TUSDC; edge cases written down. Items: 3.1 and 7.12 started; 3.6, 3.11, 3.12, 3.13 done.
 - 2026-12-22: added what the supplier must see before accepting, and three AI helper ideas for after the hackathon; README tells suppliers to accept before shipping. Items: 7.12 to 7.15 added.
 - 2026-12-22: added Phase 7, the gaps between the demo and real trade and what could be built on top; README states the late-shipment and public-data limits. Items: 7.1 to 7.11 added.
