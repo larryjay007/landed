@@ -702,3 +702,71 @@ select {
 .terms dd {
   margin: 0;
 }
+
+.clerk {
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin: 20px 0;
+}
+
+.clerk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.clerk-head h2 {
+  margin: 0;
+}
+
+.clerk-head select {
+  width: auto;
+  margin: 0;
+}
+
+.clerk-questions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.clerk-questions button {
+  font: inherit;
+  font-size: 14px;
+  color: var(--blue);
+  background: var(--blue-soft);
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+
+.clerk-answer {
+  background: var(--blue-soft);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin: 12px 0;
+}
+
+.clerk-answer p {
+  margin: 6px 0 0;
+}
+
+.clerk-answer .button {
+  margin-top: 12px;
+}
+
+.clerk-ask {
+  display: flex;
+  gap: 8px;
+}
+
+.clerk-ask input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}

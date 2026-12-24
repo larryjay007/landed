@@ -12,6 +12,8 @@ import {
   tokenId,
   txLink,
 } from '../chain'
+import { Clerk } from '../clerk/Clerk'
+import { useFinishing } from '../clerk/useFinishing'
 import { loadCast, roleJobs, roleNames, roles } from '../demo'
 import { formatMoney, formatQty, parseQty } from '../money'
 import { readable } from '../errors'
@@ -84,6 +86,9 @@ export function OrderPage({ id }: { id: number }) {
     const timer = setInterval(() => void refresh(), 8000)
     return () => clearInterval(timer)
   }, [refresh])
+
+  // The page only knows the test dollar, and so does the clerk.
+  const finishing = useFinishing(id, data?.order.token === tokenId ? data : null, now, refresh)
 
   if (!data)
     return (
@@ -210,7 +215,7 @@ export function OrderPage({ id }: { id: number }) {
       {step && (
         <div className="next">
           <p>
-            {step.text}
+            {finishing ? 'The clerk is finishing this step now. You do not have to press anything.' : step.text}
             {step.waitUntil !== undefined && step.waitUntil > now && (
               <b className="countdown"> {duration(step.waitUntil - now)}</b>
             )}
@@ -251,7 +256,7 @@ export function OrderPage({ id }: { id: number }) {
               </p>
             )}
             {actions.map((action) => (
-              <ActionCard key={JSON.stringify(action)} action={action} data={data} role={shown} demo={demo} busy={busy || notReady} run={run} />
+              <ActionCard key={JSON.stringify(action)} action={action} data={data} role={shown} demo={demo} busy={busy || notReady || (finishing && (action.kind === 'settle' || action.kind === 'collect'))} run={run} />
             ))}
             {busy && <p className="muted working">{demo ? '' : 'Confirm in your wallet. '}Waiting for Stellar. This takes about five seconds…</p>}
             {error && <p className="error">{error}</p>}
@@ -268,6 +273,8 @@ export function OrderPage({ id }: { id: number }) {
         </section>
       )}
       {!demo && <ConnectedAs />}
+
+      <Clerk data={data} now={now} role={shown ?? null} busy={busy || notReady} run={run} />
 
       <Terms order={order} me={me} open={!demo && view.status === 'Funded'} />
 
