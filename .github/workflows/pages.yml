@@ -1,7 +1,8 @@
 name: Publish the app
 
 # Builds the web app and publishes it on GitHub Pages: the link a visitor opens with nothing to
-# install. The app has no server and no secrets; it talks to Stellar testnet from the browser.
+# install. It holds no secrets and talks to Stellar testnet from the browser. The clerk's server
+# (app/server) is optional and hosted apart; its address comes from the CLERK_URL variable.
 
 on:
   push:
@@ -39,6 +40,8 @@ jobs:
         run: npm test
       - name: Build
         working-directory: app
+        env:
+          VITE_CLERK_URL: ${{ vars.CLERK_URL }}
         run: npm run build
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

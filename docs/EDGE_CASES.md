@@ -74,6 +74,10 @@ in `app/src`, or "tried", meaning it was done by hand on testnet with a stand-in
 | The order number does not exist | Says so | tried |
 | Phone-sized screen | The order form and order page fit | tried at 375 pixels wide |
 
+## The clerk
+
+Everything that can go wrong with it is listed in [`CLERK.md`](CLERK.md#what-can-go-wrong).
+
 ## Also open
 
 - **Orders are public.** Labels, prices, quantities and addresses can be read by anyone (ROADMAP 7.3).

@@ -1,0 +1,22 @@
+name: The clerk's round
+
+# Asks the clerk to look at the newest orders and finish what is due, so an order does not need
+# anybody to have its page open. Does nothing until the CLERK_URL variable is set.
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  round:
+    name: Finish what is due
+    if: vars.CLERK_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          CLERK_URL: ${{ vars.CLERK_URL }}
+        run: curl --fail --silent --show-error --max-time 150 --retry 2 -X POST "$CLERK_URL/api/sweep"

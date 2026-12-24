@@ -108,13 +108,14 @@ Status: **Built** (in the contract or app, with tests and testnet evidence), **P
 - **All demo data is synthetic. The test token is labelled as a test token and is not USDC.**
 - **No claim of users, partners or traction that does not exist.**
 - **No secrets in Git.** Demo keys are made in the visitor's browser and never leave it.
+- **A model never speaks about money.** It only sorts a typed message. Every sentence shown is written in advance and filled from the contract, and only a person records a count.
 
 ## 7. Non-functional requirements
 
 | Area | Requirement | Where it stands |
 |---|---|---|
 | Correctness | conservation invariant; never pays more than ordered; boundaries tested to the second | enforced by unit tests and property tests; a mutation script breaks the contract on purpose to prove the tests notice |
-| Cost | zero: testnet, no backend, free static hosting | holds |
+| Cost | zero: testnet, free static hosting, a free model and a free small server for the clerk | holds |
 | Reproducibility | one command for the demo; the contract tests need Rust and `stellar-cli 30` | demo: `npm --prefix app run demo`; contract tests: see the README |
 | Transparency | contract id, wasm hash and every scenario's transaction hash published | `deployments/` |
 | Security | authorisation on every call; checked arithmetic; no admin | tested; not audited |
@@ -125,7 +126,7 @@ Status: **Built** (in the contract or app, with tests and testnet evidence), **P
 - **Quantity only, not quality.** A receiver should count only the goods they accept.
 - **The arbiter is trusted** to rule when they do rule. The contract limits how long they can stay silent, not how fairly they rule.
 - **The buyer may be the receiver.** Then the supplier trusts the buyer's count; the app says so.
-- **No backend.** The app reads the chain directly; fewer moving parts, nothing to keep awake.
+- **The only server is optional.** The app reads the chain directly. The clerk's small server reads typed messages and finishes counts whose time is up; without it, people press those buttons themselves.
 
 ## 9. Acceptance scenarios (all ran on testnet; see `deployments/scenarios.json`)
 

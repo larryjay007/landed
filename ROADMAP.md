@@ -167,17 +167,19 @@ or not) before the independent review (2.10), or the review has to be repeated. 
 
 ### Around the order
 
-- [ ] **7.5 (M) Gap: someone has to be watching.** A small watcher that reads the contract's events, warns each person before their time runs out, and does the steps anyone is allowed to do (`settle_receipt`, `withdraw`). No contract change. Needs somewhere free to run.
+- [~] **7.5 (M) Gap: someone has to be watching.** Do the steps anyone is allowed to do (`settle_receipt`, `withdraw`), and warn each person before their time runs out. No contract change. 2026-12-24: the clerk (7.17) does the first part for the newest 15 orders. Left: the warnings, and every open order rather than the newest.
 - [ ] **7.6 (L) Gap: a wallet and XLM are a lot to ask of a store keeper.** After 3.1: passkey sign-in, with fees paid for them through [OpenZeppelin's Stellar Channels](https://developers.stellar.org/docs/tools/openzeppelin-relayer) (under a fair use policy). It needs an API key, which means a small server: the app has none today.
 - [ ] **7.7 (M) Idea: fund an order from another chain.** A buyer holding USDC on Ethereum, Base or Solana brings it over with Circle's [CCTP, live on Stellar](https://stellar.org/blog/foundation-news/circle-cctp-is-live-on-stellar). After 5.2.
 - [ ] **7.8 (M) Gap: cash in and out.** Once 5.3 has confirmed a service that turns USDC into naira and back, link the app to it, and only then say so in the README.
 
 - [~] **7.12 (M) Gap: the supplier should see what they are agreeing to.** Before accepting, show the receiver, the arbiter, the deadline and the windows, and warn when the buyer is their own receiver. Decide whether the contract should refuse that (it allows it today). 2026-12-22: the order page shows all of this and warns. Left: the decision on refusing.
 
-### AI as a helper (later, after the hackathon)
+### AI as a helper
 
 AI may prepare or explain. It never decides a quantity or moves money on its own authority.
 
+- [~] **7.17 (L) The order clerk.** On the order page: answers questions in six languages, turns "92 came, 8 of them broken" into a "Record 84" button, and settles and pays out when the time is up. The model only sorts messages; the sentences are written in advance (`docs/CLERK.md`). 2026-12-24: built and tried on testnet from a local machine (orders 76 to 80). Left: host its server, then describe it in the README's walkthrough.
+- [ ] **7.18 (S) Have a speaker read each of the clerk's languages.** French, Arabic, Chinese, Yoruba and Nigerian Pidgin were written with AI help and the page says they are unchecked. Done when: each `readBySpeaker` in `app/src/clerk/words/` is true.
 - [ ] **7.13 (M) Idea: read the supplier's invoice.** A photo or PDF of a proforma invoice fills in the order. The buyer checks every figure and signs.
 - [ ] **7.14 (M) Idea: help the arbiter.** Put a dispute's counts, notes and photos into a short summary. The arbiter decides.
 - [ ] **7.15 (L) Idea: a company's buying agent** that places orders up to a limit the company sets and the wallet enforces. Needs 3.1.
@@ -202,6 +204,7 @@ AI may prepare or explain. It never decides a quantity or moves money on its own
 
 Newest first. One line per contribution: date, what changed, which item(s), who or what.
 
+- 2026-12-24: the order clerk: questions in six languages, a message turned into a count button, and automatic settling and payout. Items: 7.17 and 7.5 started, 7.18 added.
 - 2026-12-24: drew a concept of the finished homepage; two things in it were not listed yet. Items: 3.26 and 7.16 added.
 - 2026-12-24: cancel and take-back tried with the real wallet; fixed "Place another" sending a visitor with no wallet to the wallet page; listed what a walk through the site showed to be missing. Items: 0.11 and 3.15 to 3.25 added.
 - 2026-12-24: first run with the real Varial wallet; clearer wording on the order page and home page for what it showed to be confusing. Items: 3.1 and 3.14 done.

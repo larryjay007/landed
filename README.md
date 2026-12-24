@@ -204,8 +204,12 @@ flowchart LR
 
 - **The contract is the only authority over money.** It holds it, checks who may act and when, and does all the
   arithmetic in whole numbers. It has no admin key and cannot be upgraded.
-- **There is no server and no database.** The app reads everything from the chain, and follows the rules only so that it
+- **The app needs no server or database.** It reads everything from the chain, and follows the rules only so that it
   shows the right buttons. If it is wrong or out of date, the contract refuses.
+- **The clerk is optional.** It answers questions about an order in six languages with sentences written in advance. A
+  small server ([`app/server`](app/server)) lets it also read typed messages with a free AI model, and settle and pay out
+  when the time is up. The model only sorts a message: it never writes to people, counts goods or decides anything.
+  Design and limits: [`docs/CLERK.md`](docs/CLERK.md).
 - **Built with** Rust and `soroban-sdk` for the contract, and React, TypeScript and Vite for the app.
 
 The full design is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
@@ -491,7 +495,7 @@ cd scripts/scenarios && npm ci && npm run keep-alive
 |---|---|
 | [`contracts/landed`](contracts/landed) | The escrow contract and its tests |
 | [`contracts/faucet`](contracts/faucet) | Demo-only test-token faucet |
-| [`app`](app) | The web app (React, TypeScript, Vite); no backend |
+| [`app`](app) | The web app (React, TypeScript, Vite) and the clerk's optional server |
 | [`scripts`](scripts) | Deploy, scenarios, `verify`, `keep-alive`, mutation check |
 | [`deployments`](deployments) | Contract addresses, wasm hashes, recorded transactions |
 | [`docs`](docs) | Design, product and edge-case documents |

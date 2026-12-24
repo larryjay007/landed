@@ -24,7 +24,8 @@ the contract to act; if the app is wrong or stale, the contract refuses.
 | Contract | Rust, `soroban-sdk 30.0.0`, `#![no_std]` | the Soroban standard; protocol 30 |
 | Contract tests | `cargo test`, `proptest` property tests, a mutation script | money logic needs proof it can fail |
 | Token (demo) | a classic asset `TUSDC` with its Soroban wrapper, plus a small faucet contract | a visitor needs test money with no human step |
-| App | React 19, TypeScript, Vite 8, `@stellar/stellar-sdk 16`, generated contract bindings | no backend; reads and writes the chain directly |
+| App | React 19, TypeScript, Vite 8, `@stellar/stellar-sdk 16`, generated contract bindings | reads and writes the chain directly |
+| The clerk's server | three small functions in `app/server/`, packed by Vite; Gemini's free models | optional; shares the app's own rules, so they exist once |
 | App tests | Vitest | pure logic: money formatting, who can do what |
 | Scenario runner | TypeScript (`scripts/scenarios/run.ts`) | runs ten orders on testnet and records every transaction |
 | CI | GitHub Actions: the roadmap check, `cargo fmt --check`, `clippy -D warnings`, `cargo test --locked`, `stellar contract build`, app tests and build | actions pinned to a commit SHA; `stellar-cli` pinned by version and SHA-256 |
@@ -40,9 +41,14 @@ flowchart LR
   F[Faucet contract] -->|test money, one claim per address| T
   V -->|friendbot for XLM| FB[Friendbot]
   V -->|getEvents, about 7 days| R
+  V -.->|typed message, or an order number| K[The clerk's server, optional]
+  K -.->|typed message only| G[Gemini, free plan]
+  K -.->|settle_receipt, withdraw| R
 ```
 
-There is no server. Everything the app shows is read from the chain.
+Everything the app shows about an order is read from the chain. The clerk's server is optional and has
+no authority: it sorts typed messages and makes the two calls the contract lets anyone make. Design:
+[`CLERK.md`](CLERK.md).
 
 ## 4. The contract
 
@@ -130,7 +136,8 @@ Fifteen event types, one per state change (`OrderCreated`, `OrderAccepted`, `Rec
 | Settle and withdraw are separate | a supplier's account cannot block the order | one more call for the supplier |
 | Roles are distinct (supplier is neither receiver nor arbiter; arbiter is a third party) | stops self-dealing | the buyer may still be their own receiver |
 | No admin, no upgrade | nobody can take the money | a bug means a new deployment |
-| No backend | nothing to keep awake or trust | history is limited by RPC retention |
+| No database, and only an optional server | nothing that must be kept awake or trusted | history is limited by RPC retention |
+| The clerk's model sorts messages and never writes to people | in our test, models told people false things about their money | it answers only the topics and languages written in advance |
 | Our own test token | demo needs money with no human step | the token is not USDC; stated everywhere |
 
 ## 7. Security

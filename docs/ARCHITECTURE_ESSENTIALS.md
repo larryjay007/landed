@@ -9,9 +9,11 @@ The decisions that must not be broken by a change. Full reasoning is in
 - **Receiver:** records counts. **Arbiter:** sets a quantity on a disputed count, never money. **Buyer / supplier:** accept, dispute, claim, cancel, reclaim, collect.
 - **App:** builds transactions and has them signed by the visitor's wallet, or by test keys made in the browser for the demo, through one `Signer` interface; mirrors the rules to show only possible buttons; never calculates what is owed. It shows no amounts or buttons for an order in any token but the test dollar.
 
+- **Clerk:** the model sorts a typed message and copies its numbers, and never writes a sentence a person sees. The page answers with prepared sentences. The clerk's account may only call `settle_receipt` and `withdraw`. Everything must keep working without it.
+
 ## Stack
 
-Rust, `soroban-sdk 30.0.0`, `#![no_std]`, `stellar-cli 30` | `proptest` + `scripts/mutation_check.py` | React 19 + TypeScript + Vite + `@stellar/stellar-sdk 16` + Vitest | generated TypeScript bindings | Stellar testnet, no backend.
+Rust, `soroban-sdk 30.0.0`, `#![no_std]`, `stellar-cli 30` | `proptest` + `scripts/mutation_check.py` | React 19 + TypeScript + Vite + `@stellar/stellar-sdk 16` + Vitest | generated TypeScript bindings | Stellar testnet | optional clerk server (`app/server/`) with a free Gemini model.
 
 ## Invariants
 
@@ -31,7 +33,7 @@ Rust, `soroban-sdk 30.0.0`, `#![no_std]`, `stellar-cli 30` | `proptest` + `scrip
 14. **Storage entries must stay alive:** any new persistent entry extends its own life like orders do.
 15. **`deployments/testnet.json` and the generated bindings change together** after a redeploy; the app and the scenario runner use both.
 16. **Honest wording everywhere:** testnet only, unaudited, the test token is not USDC, the contract cannot see the goods, no claim of users or partners.
-17. **No secrets in Git.** Demo keys are made in the visitor's browser and never leave it.
+17. **No secrets in Git.** Demo keys are made in the visitor's browser and never leave it. The clerk's two secrets live only in its hosting settings.
 
 ## Where things live
 
@@ -45,6 +47,8 @@ Rust, `soroban-sdk 30.0.0`, `#![no_std]`, `stellar-cli 30` | `proptest` + `scrip
 | a screen | `app/src/pages/` |
 | talking to Stellar | `app/src/chain.ts` only |
 | "who can do what now" in the app | `app/src/actions.ts` (mirrors the contract) |
+| what the clerk says | `app/src/clerk/answers.ts`, and the words in `app/src/clerk/words/` |
+| the clerk's server | `app/server/` |
 | the recorded orders | `scripts/scenarios/run.ts` -> `deployments/scenarios.json` |
 | deploying | `scripts/deploy-testnet.sh` -> `deployments/testnet.json` |
 
