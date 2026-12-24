@@ -137,10 +137,12 @@ The page switches you to the supplier. Press **Accept**.
 
 ### 4. Count what arrived (store keeper)
 
-Type **92** and press **Record the count**. Or tell the clerk, in the box lower down: "92 arrived, 8 of them are broken"
-gets you a **Record 84** button. Nothing is recorded until you press it.
+Type **92** and press **Record the count**. Or tell the clerk, in the box lower down: "100 arrived but 8 are broken"
+gets you a **Record 92** button. Nothing is recorded until you press it.
 
 ![The store keeper counts 92](docs/images/4-store-keeper-counts.jpg)
+
+![The clerk offers to record 92](docs/images/4-ask-the-clerk-to-count.jpg)
 
 ### 5. The dispute window
 
@@ -154,7 +156,7 @@ When the minute is up the clerk makes the count final and sends the money. Wait 
 the supplier now has 9,200. If the clerk cannot be reached, the page gives you **Settle** and then **Collect**, which do
 the same.
 
-![The supplier collects](docs/images/6-collect.jpg)
+![The supplier has been paid for 92](docs/images/6-paid.jpg)
 
 ### 7. Take back the rest (buyer)
 
@@ -175,6 +177,8 @@ Place another order and pick one.
 | Forgotten delivery | As the supplier use **I delivered, and nobody counted it**, then answer as the store keeper | Paid only if someone other than the supplier confirms |
 | An advance | Choose 30% up front when placing the order | The supplier is paid 3,000 on accepting; deliveries pay it off first |
 | Cancel | Place an order and, before accepting, cancel as the buyer | The buyer gets everything back |
+
+![The clerk answering a question in French](docs/images/8-the-clerk-in-french.jpg)
 
 ## Use your own wallet
 

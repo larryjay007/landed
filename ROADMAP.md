@@ -178,7 +178,7 @@ or not) before the independent review (2.10), or the review has to be repeated. 
 
 AI may prepare or explain. It never decides a quantity or moves money on its own authority.
 
-- [~] **7.17 (L) The order clerk.** On the order page: answers questions in six languages, turns "92 came, 8 of them broken" into a "Record 84" button, and settles and pays out when the time is up. The model only sorts messages; the sentences are written in advance (`docs/CLERK.md`). 2026-12-24: built and tried on testnet from a local machine (orders 76 to 80), then hosted and tried on the live site (order 81: 84 counted, 8,400 paid with nothing pressed). Left: new README screenshots that show it.
+- [x] **7.17 (L) The order clerk.** On the order page: answers questions in six languages, turns "92 came, 8 of them broken" into a "Record 84" button, and settles and pays out when the time is up. The model only sorts messages; the sentences are written in advance (`docs/CLERK.md`). 2026-12-24: built and tried on testnet from a local machine (orders 76 to 80), then hosted and tried on the live site (order 81: 84 counted, 8,400 paid with nothing pressed). Done 2026-12-24, with README screenshots from order #82.
 - [ ] **7.18 (S) Have a speaker read each of the clerk's languages.** French, Arabic, Chinese, Yoruba and Nigerian Pidgin were written with AI help and the page says they are unchecked. Done when: each `readBySpeaker` in `app/src/clerk/words/` is true.
 - [ ] **7.13 (M) Idea: read the supplier's invoice.** A photo or PDF of a proforma invoice fills in the order. The buyer checks every figure and signs.
 - [ ] **7.14 (M) Idea: help the arbiter.** Put a dispute's counts, notes and photos into a short summary. The arbiter decides.
@@ -204,6 +204,7 @@ AI may prepare or explain. It never decides a quantity or moves money on its own
 
 Newest first. One line per contribution: date, what changed, which item(s), who or what.
 
+- 2026-12-24: retook the README's screenshots so they show the logo and the clerk. Item: 7.17 done.
 - 2026-12-24: added a logo, a tab icon and the picture shown when the link is shared. Item: 3.25 done.
 - 2026-12-24: the clerk's server is hosted and the live site uses it; README walkthrough updated. Item: 7.17.
 - 2026-12-24: the order clerk: questions in six languages, a message turned into a count button, and automatic settling and payout. Items: 7.17 and 7.5 started, 7.18 added.
