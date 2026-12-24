@@ -1,3 +1,5 @@
+<img src="app/public/logo.svg" width="72" height="72" alt="Landed logo: three cartons and the outline of a fourth that has not come">
+
 # Landed
 
 **Lock the money for an order. Your supplier is paid for exactly what arrives.**

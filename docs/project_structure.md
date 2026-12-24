@@ -29,6 +29,8 @@ landed/
   app/                            the web app (React + TypeScript + Vite) and the clerk's optional server
     package.json  vite.config.ts  tsconfig.json  index.html
     vite.clerk.config.ts  vercel.json   how the clerk's server is built and hosted
+    public/                       copied into the site as they are: logo.svg, icon.svg (small sizes),
+                                  card.png (shown when the link is shared)
     server/                       the clerk's server: main.ts wires it, handler.ts answers requests,
                                   understand.ts asks the model, finish.ts settles and pays out,
                                   node.ts, local.mjs and pack.mjs run and package it; server.test.ts

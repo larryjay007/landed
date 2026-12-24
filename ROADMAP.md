@@ -117,7 +117,7 @@ the demo. Do them after it.
 - [ ] **3.22 (S)** Say what TUSDC is where it first appears on the order page: a test dollar with no value.
 - [ ] **3.23 (S)** Show the date as well as the time in an order's history.
 - [ ] **3.24 (S)** Put the order number in the browser tab's title, so several tabs can be told apart.
-- [ ] **3.25 (S)** A tab icon, and a title, description and picture for when the link is shared.
+- [x] **3.25 (S)** A tab icon, and a title, description and picture for when the link is shared. Done 2026-12-24: the logo is three cartons and the outline of a fourth, which is not paid for.
 - [ ] **3.26 (M)** A simple phone screen for the store keeper who opens an order link: one question ("how many arrived?"), one number, one button.
 
 ## Phase 4: Operations
@@ -204,6 +204,7 @@ AI may prepare or explain. It never decides a quantity or moves money on its own
 
 Newest first. One line per contribution: date, what changed, which item(s), who or what.
 
+- 2026-12-24: added a logo, a tab icon and the picture shown when the link is shared. Item: 3.25 done.
 - 2026-12-24: the clerk's server is hosted and the live site uses it; README walkthrough updated. Item: 7.17.
 - 2026-12-24: the order clerk: questions in six languages, a message turned into a count button, and automatic settling and payout. Items: 7.17 and 7.5 started, 7.18 added.
 - 2026-12-24: drew a concept of the finished homepage; two things in it were not listed yet. Items: 3.26 and 7.16 added.

@@ -28,6 +28,7 @@ function App() {
     <>
       <header className="top">
         <a className="brand" href="#/">
+          <img src="./icon.svg" alt="" width="24" height="24" />
           Landed
         </a>
         <span className="badge">Testnet demo</span>
