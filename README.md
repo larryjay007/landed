@@ -3,17 +3,15 @@
 **Lock the money for an order. Your supplier is paid for exactly what arrives.**
 
 [![CI](https://github.com/larryjay007/landed/actions/workflows/ci.yml/badge.svg)](https://github.com/larryjay007/landed/actions/workflows/ci.yml)
-[!
+[![Live demo](https://img.shields.io/badge/demo-live-0f6b45)](https://larryjay007.github.io/landed/)
+![Network](https://img.shields.io/badge/network-Stellar%20testnet-blue)
+![Licence](https://img.shields.io/badge/licence-Apache--2.0-lightgrey)
 
 **What it does.** A contract on Stellar holds the money for an order of goods. When they arrive, a person both sides
 trust counts them. The contract pays the supplier for that count and returns the rest to the buyer.
 
 **Who it is for.** Importers who pay suppliers abroad in dollar stablecoins, the suppliers they buy from, and the
 clearing agent or inspector who counts the goods. It suits goods you can count: panels, bags, cartons.
-
-[Live demo](https://img.shields.io/badge/demo-live-0f6b45)](https://larryjay007.github.io/landed/)
-![Network](https://img.shields.io/badge/network-Stellar%20testnet-blue)
-![Licence](https://img.shields.io/badge/licence-Apache--2.0-lightgrey)
 
 [Live demo](https://larryjay007.github.io/landed/) · [Use your own wallet](#use-your-own-wallet) · [See it on testnet](#see-it-on-testnet) · [Check our claims](#check-our-claims) · [How it is built](#how-it-is-built) · [Roadmap](ROADMAP.md)
 
