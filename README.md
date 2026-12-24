@@ -267,7 +267,9 @@ FAUCET=CDEQ7CKVRV4P4APPZU2YCEHA5FRFBXHHFXAFBNR2UODBFIOJPGFNRN7O
 ASSET=TUSDC:GCFXNO4YBC2U4FYFZRK5KKVK5HUSFLLBZHJAOK3EX7MMT7EZETEWPI7I
 ```
 
-If you already have keys with these names, use different names.
+If you already have keys with these names, use different names. Friendbot is sometimes busy: if a line says
+`Unable to fund account`, run `stellar keys fund <name> --network testnet` for that name before going on, or a later
+step will say `Account not found`.
 
 **2. Let the buyer and supplier hold the test token, and give the buyer some.**
 
