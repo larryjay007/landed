@@ -455,6 +455,9 @@ CI runs the Rust checks, the app's tests and build, the verifier's tests and a c
 - **The arbiter is trusted** to rule fairly when they do rule.
 - **The clerk's languages.** French, Arabic, Chinese, Yoruba and Nigerian Pidgin were written with AI help and no speaker
   has checked them yet. What you type to it is read by a free Google AI model, so do not type anything private.
+- **Old orders are archived, not lost.** On testnet an order's storage lasts about 7 days from when it is placed. A call
+  made on it after the first day or so pushes that to about 29 days. If it runs out the order still opens, and the next
+  call brings it back, at the caller's cost. The clerk has done this; it has not been tried with a wallet.
 - **Quantity only.** Landed does not judge quality. A receiver should count only the goods they accept.
 - **Suppliers: accept first, then ship.** Before you accept, the buyer can cancel and take everything back. Before
   accepting, check the deadline and who the receiver and arbiter are: the contract lets the buyer be their own
@@ -468,7 +471,7 @@ CI runs the Rust checks, the app's tests and build, the verifier's tests and a c
 
 **Not built yet:** placing an order with more than one item from the app (the contract supports 20; such orders do
 display),
-restoring an order whose storage has expired, and history older than the RPC keeps events (about seven days).
+history older than the RPC keeps events (about seven days).
 [`ROADMAP.md`](ROADMAP.md) lists everything that is left.
 
 ## Where this goes next

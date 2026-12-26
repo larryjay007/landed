@@ -72,7 +72,7 @@ Goal: a contributor can understand, run and change the project with no help.
 
 Goal: the contract is ready for an independent review. Every rule below is tested, mutation-checked and run on testnet if it can fail there.
 
-- [ ] **2.1 (M)** **Storage expiry.** Decide and implement how a long-lived order stays reachable: a public function anyone can call to extend an order's life, or a documented restore step the app performs. Needs a design note in `docs/` first; changes the contract's version and requires a redeploy (see `CLAUDE.md` rule 8).
+- [~] **2.1 (M)** **Storage expiry.** Decide and implement how a long-lived order stays reachable: a public function anyone can call to extend an order's life, or a documented restore step the app performs. Needs a design note in `docs/` first; changes the contract's version and requires a redeploy (see `CLAUDE.md` rule 8). 2026-12-26: measured on testnet. A new entry lives 7 days, not the month the documents said; a call after the first day or so extends it to about 29 days; an expired order is restored by the next transaction (seen with the clerk). Left: try it with a wallet, measure the cost, and decide whether the contract or app needs any change at all.
 - [ ] **2.2 (S)** A test that reports an entry's remaining life after each function, to document exactly what extends what.
 - [ ] **2.3 (M)** A test token with a transfer fee and one that reverts on a frozen account; write down and test what Landed does with each.
 - [ ] **2.4 (M)** An order at its limits (20 lines, 40 counts, 10 claims): measure the resources a transaction uses on testnet and record them in the docs.
@@ -89,7 +89,7 @@ Goal: a real person can use it with their own wallet and a real order.
 
 - [x] **3.1 (L)** Connect a real wallet (FR-14). Needs a design note: which wallet kit, how the demo mode and wallet mode coexist, what is signed where. 2026-12-22: built with Varial (`docs/WALLET.md`) and run on testnet with a stand-in wallet. Done 2026-12-24: an order placed, accepted, delivery claimed and answered, settled and collected with the real extension (testnet order 71). The same day, take-back (order 71) and cancel (order 70). Not yet tried with it: recording a count directly, disputes.
 - [ ] **3.2 (M)** Multi-line orders in `NewOrder` (FR-15), up to the contract's 20.
-- [ ] **3.3 (M)** Restore an expired order from the app (FR-19), once 2.1 has decided how.
+- [ ] **3.3 (M)** Restore an expired order from the app (FR-19), once 2.1 has decided how. 2026-12-26: the network restores an expired order on any transaction; left is to check that a wallet signs it cleanly.
 - [ ] **3.4 (M)** Read an order's history from the chain's state when events have expired (FR-18), so the page shows what happened, not only the current state.
 - [ ] **3.5 (M)** An optional evidence fingerprint when recording a count: pick a file, hash it in the browser, send the hash, show it in the timeline (FR-10). The file never leaves the browser.
 - [x] **3.6 (S)** Plain messages for every contract error (a test that every error name has one). Done 2026-12-22, and a refusal by the token is no longer shown as a contract error with the same number.
@@ -204,6 +204,7 @@ AI may prepare or explain. It never decides a quantity or moves money on its own
 
 Newest first. One line per contribution: date, what changed, which item(s), who or what.
 
+- 2026-12-26: measured storage expiry on testnet and corrected the documents (7 days, not a month; an expired order is restored by the next call). Item: 2.1 started.
 - 2026-12-24: retook the README's screenshots so they show the logo and the clerk. Item: 7.17 done.
 - 2026-12-24: added a logo, a tab icon and the picture shown when the link is shared. Item: 3.25 done.
 - 2026-12-24: the clerk's server is hosted and the live site uses it; README walkthrough updated. Item: 7.17.

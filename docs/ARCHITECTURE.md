@@ -103,9 +103,11 @@ moves it. Scenario J proves a supplier limited to one dollar cannot hold up an o
 
 ### Storage
 
-Orders and receipts are persistent entries; the id counter is instance storage. Each touch extends
-an entry's life to about 30 days when less than about 6 days remain. An entry nobody touches for
-longer is archived (see the hard questions).
+Orders and receipts are persistent entries; the id counter is instance storage. A new entry gets the network's minimum
+life: about 7 days on testnet and about 120 days on mainnet (network settings read on 26 December 2026). A signed call
+that reaches an entry with less than 100,000 ledgers (about 6 days) left extends it to 500,000 (about 29 days); showing
+an order on the page does not. Tried on testnet: one call took order 46 from 51,169 ledgers left to 500,000. An entry
+that runs out is archived, not lost: the next transaction that uses it restores it (see the hard questions).
 
 ### Events
 
@@ -151,7 +153,7 @@ safety net (`Inconsistent`) exists for the impossible case. The contract is **un
 ### What do you think would break?
 
 - **Storage rent at call time.** The contracts extend their own code and instance to 500,000 ledgers when less than 100,000 is left, and whoever is calling pays. When a network's stored data is above its target, that one extension can cost thousands of XLM, more than a transaction can carry, and every call fails. This happened on testnet on 22 December 2026. `npm run keep-alive` pays it ahead; the lasting choice (who should pay for the code's rent) is roadmap item 4.9.
-- **Expired order entries.** A long-lived order that nobody touches for about a month is archived. The money stays in the token contract and the order can be restored, but the app has no restore step, so its page would fail. Fix: a restore step in the app and a note in the README (roadmap item 2.1).
+- **Expired order entries.** An order nobody calls is archived after about 7 days on testnet. The page still reads it, and the next transaction restores it, with the caller paying. On 26 December 2026 the clerk settled and paid order 1, which had expired, with no extra step. Not yet tried with a wallet or a button on the page, and the cost of restoring has not been measured (roadmap items 2.1 and 3.3).
 - **A token the contract has not met.** Behaviour with a token that has fees, rebasing or issuer controls is untested beyond the frozen-or-limited supplier case.
 - **A client that is slightly ahead of or behind the contract.** The app's `actions.ts` duplicates the contract's rules. If they drift, a button appears that the contract refuses. The refusal is safe and shown in plain words, but the duplication is a risk.
 - **Public infrastructure.** Friendbot, the testnet RPC and the faucet are not ours.

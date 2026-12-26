@@ -93,7 +93,7 @@ Status: **Built** (in the contract or app, with tests and testnet evidence), **P
 | FR-16 | A hosted link to the app | Built (<https://larryjay007.github.io/landed/>, published by `.github/workflows/pages.yml`) |
 | FR-17 | One command that re-reads the recorded scenarios from testnet and checks every figure the README states | Built (`npm run verify` in `scripts/scenarios`) |
 | FR-18 | Show an order's history for longer than the RPC keeps events (about seven days) | **Not built** |
-| FR-19 | Restore an order whose ledger entry has expired | **Not built** |
+| FR-19 | Restore an order whose ledger entry has expired | The network restores it on the next transaction: seen with the clerk on 26 December, not yet tried from a wallet or a page button |
 | FR-20 | Mainnet, an audit | **Not built**, and stated so in the README |
 
 ## 6. Rules that do not bend
@@ -147,7 +147,7 @@ Status: **Built** (in the contract or app, with tests and testnet evidence), **P
 
 ### What do you think would break?
 
-1. **An order left alone for about a month.** The contract extends an order's storage life each time it is touched, to about 30 days. An order nobody touches for longer has its ledger entry archived; it can be restored, but the app does not do that, so the order page would fail, and the deadline can be up to a year away. The money is not lost, but nobody would know how to get at it from the app.
+1. **An order left alone.** On testnet an order's entry is archived about 7 days after it is placed, unless a later call extends it to about 29 days. It is not lost: the page still reads it, and the next transaction restores it, with the caller paying. Tried with the clerk, not with a wallet. Still open: whether a person's wallet signs such a call cleanly, and what it costs when storage rent is high.
 2. **The order history after a week.** The timeline is built from RPC events, and the public RPC keeps about seven days. An older order shows its current state but not how it got there.
 3. **Real tokens.** Everything was exercised with our own test token. The contract takes any token that follows the Stellar token standard, and the README says it was not tested with Circle's USDC. An issuer that freezes an account, or a token with unusual behaviour, has been tested only for the supplier case (scenario J).
 4. **Windows nobody watches.** A wrong count stands if neither side disputes it in time. The scenarios use one minute so they finish; a real order needs days, and a real person has to be watching.

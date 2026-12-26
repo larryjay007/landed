@@ -47,7 +47,7 @@ refused on chain.
 ## Not handled
 
 - **Smart-contract wallets** (addresses starting with `C`): the form takes `G` addresses only.
-- **An order untouched for about a month.** Stellar archives its storage. The app has no restore step of its own,
-  and this has not been tried on testnet, because it needs a month (ROADMAP 2.1).
+- **An expired order, signed with a wallet.** An order nobody calls is archived after about 7 days on testnet. The next
+  transaction restores it, which the clerk has done, but such a call has not been signed with Varial (ROADMAP 2.1).
 - **Late goods.** A contract limit, not an app one (ROADMAP 7.1).
 - **No list of "my orders".** You keep the link, or the order number.

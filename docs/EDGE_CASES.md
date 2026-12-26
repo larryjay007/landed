@@ -51,7 +51,7 @@ in `app/src`, or "tried", meaning it was done by hand on testnet with a stand-in
 |---|---|---|
 | Goods arrive after the deadline and one dispute window | **Open.** Not paid (ROADMAP 7.1) | |
 | A count is recorded after the deadline | Refused | `receipts_are_allowed_up_to_the_deadline_and_not_after` |
-| An order is untouched for about a month | **Open, untested.** Stellar archives it; the app has no restore step of its own (ROADMAP 2.1) | |
+| Nobody calls an order for about 7 days (testnet) | Stellar archives its storage. The page still shows it, and the next transaction restores it, paid by the caller | The clerk settled and paid order 1 after it had expired. Not tried with a wallet or a page button (ROADMAP 2.1) |
 | Testnet storage fees spike | `npm run keep-alive`; the app says why it cannot send | `big-fee.test.ts`, `errors.test.ts` |
 
 ## In the app
