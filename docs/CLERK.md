@@ -57,7 +57,7 @@ refused; settling on time and paying out worked, the supplier received 9,200 and
 | The order moves on while an answer is on the screen | The answer is worked out again from the order as it is now. An offered count disappears once any count changes, so the same goods are not recorded twice |
 | A language with no sentences yet | Answered in the language chosen on the page |
 | Someone would press Settle while the clerk is doing it | The page holds those buttons while the clerk works, for 25 seconds at most |
-| Nobody has the page open | A scheduled job asks the clerk about every 15 minutes to look at the newest 15 orders. Tried with the page closed (order 80) |
+| Nobody has the page open | A scheduled job asks the clerk to look at the newest 15 orders. It is set for every 15 minutes, but GitHub delays scheduled jobs: from 24 to 26 December 2026 the runs were about 4 to 7 hours apart. Tried with the page closed (order 80) |
 | Two visitors have the same order open | The second attempt finds nothing left to do |
 | The supplier's account cannot take the money | The count is still settled. The money waits, and the clerk stops trying |
 | The order uses another token | No clerk, as with every other button |

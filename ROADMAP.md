@@ -167,7 +167,7 @@ or not) before the independent review (2.10), or the review has to be repeated. 
 
 ### Around the order
 
-- [~] **7.5 (M) Gap: someone has to be watching.** Do the steps anyone is allowed to do (`settle_receipt`, `withdraw`), and warn each person before their time runs out. No contract change. 2026-12-24: the clerk (7.17) does the first part for the newest 15 orders. Left: the warnings, and every open order rather than the newest.
+- [~] **7.5 (M) Gap: someone has to be watching.** Do the steps anyone is allowed to do (`settle_receipt`, `withdraw`), and warn each person before their time runs out. No contract change. 2026-12-24: the clerk (7.17) does the first part for the newest 15 orders. Left: the warnings, every open order rather than the newest, and a schedule that runs on time (GitHub's runs were about 4 to 7 hours apart on 24 to 26 December).
 - [ ] **7.6 (L) Gap: a wallet and XLM are a lot to ask of a store keeper.** After 3.1: passkey sign-in, with fees paid for them through [OpenZeppelin's Stellar Channels](https://developers.stellar.org/docs/tools/openzeppelin-relayer) (under a fair use policy). It needs an API key, which means a small server: the app has none today.
 - [ ] **7.7 (M) Idea: fund an order from another chain.** A buyer holding USDC on Ethereum, Base or Solana brings it over with Circle's [CCTP, live on Stellar](https://stellar.org/blog/foundation-news/circle-cctp-is-live-on-stellar). After 5.2.
 - [ ] **7.8 (M) Gap: cash in and out.** Once 5.3 has confirmed a service that turns USDC into naira and back, link the app to it, and only then say so in the README.
@@ -204,6 +204,7 @@ AI may prepare or explain. It never decides a quantity or moves money on its own
 
 Newest first. One line per contribution: date, what changed, which item(s), who or what.
 
+- 2026-12-26: said how often the clerk's scheduled job really runs. Item: 7.5.
 - 2026-12-26: measured storage expiry on testnet and corrected the documents (7 days, not a month; an expired order is restored by the next call). Item: 2.1 started.
 - 2026-12-24: retook the README's screenshots so they show the logo and the clerk. Item: 7.17 done.
 - 2026-12-24: added a logo, a tab icon and the picture shown when the link is shared. Item: 3.25 done.

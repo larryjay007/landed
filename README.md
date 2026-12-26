@@ -447,7 +447,7 @@ CI runs the Rust checks, the app's tests and build, the verifier's tests and a c
 - **The contract cannot see the goods.** It enforces what the receiver records. Choose a receiver both sides trust,
   such as a clearing agent or an inspection company. If the buyer is their own receiver, the supplier is trusting
   the buyer's count.
-- **Someone has to be watching.** The clerk settles and pays out, but it warns nobody. A wrong count stands if neither side disputes it in time, and a real delivery is
+- **Someone has to be watching.** The clerk settles and pays out, but it warns nobody, and with no order page open it acts only when a scheduled job runs, which can be hours apart. A wrong count stands if neither side disputes it in time, and a real delivery is
   not paid if the receiver and the arbiter both ignore the supplier's claim. Choose windows long enough for people
   to notice and answer: days, on a real order. The scenarios above use one minute so they finish.
 - **An advance is at risk.** A supplier who accepts and never ships keeps it. That is the most a buyer can lose this
