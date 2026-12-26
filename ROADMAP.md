@@ -45,7 +45,7 @@ Goal: a judge who clones the repository sees a working, honest, checkable projec
 - [x] **0.3 (S)** Add topics to the repository (soroban, stellar, escrow, rust, smart-contracts). Done 2026-12-22.
 - [x] **0.4 (M)** `npm run verify` (in `scripts/scenarios`): one command that re-reads the recorded scenarios from testnet and checks every figure in the README's table (FR-17). Done when: it passes, and changing a number in the README makes it fail. Done 2026-12-22.
 - [~] **0.5 (S)** A fresh-clone test as a stranger: Linux/WSL and Windows, following only the README. Record what failed. 2026-12-22: fresh clone on Windows installs, tests and builds the app; fresh clone in WSL passes fmt, clippy and 100 tests and builds wasm identical to the deployed hashes. Left: a fresh-clone run of the scenarios.
-- [ ] **0.6 (S)** Re-run `npm run scenarios` once more from the final commit; commit the output; confirm the README table matches.
+- [x] **0.6 (S)** Re-run `npm run scenarios` once more from the final commit; commit the output; confirm the README table matches. Done 2026-12-26: all ten ran and `verify` passed; run again only if the contract or the scenarios change.
 - [ ] **0.7 (S)** Tag `v0.1.0` and write `CHANGELOG.md`.
 - [ ] **0.8 (S)** Feature freeze on 27 December: after that, only fixes found by 0.5.
 - [ ] **0.9 (S)** Submission text and, if time allows, a two-minute video (scenario B, the transaction on the explorer, the trust model in one sentence). The video uses a labelled synthetic voice.
@@ -204,6 +204,7 @@ AI may prepare or explain. It never decides a quantity or moves money on its own
 
 Newest first. One line per contribution: date, what changed, which item(s), who or what.
 
+- 2026-12-26: ran the ten scenarios again on testnet and recorded the new transactions. Item: 0.6 done.
 - 2026-12-26: the store keeper's count, a dispute and the arbiter's decision clicked through with the real wallet. Item: 3.1.
 - 2026-12-26: said how often the clerk's scheduled job really runs. Item: 7.5.
 - 2026-12-26: measured storage expiry on testnet and corrected the documents (7 days, not a month; an expired order is restored by the next call). Item: 2.1 started.

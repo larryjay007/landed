@@ -403,7 +403,7 @@ days, a deadline at most one year ahead, an advance of at most 50%.
 
 ## See it on testnet
 
-These ten orders ran as real transactions on Stellar testnet on 22 December 2026. Each is for 100 panels at
+These ten orders ran as real transactions on Stellar testnet on 26 December 2026. Each is for 100 panels at
 100 TUSDC (a test token), with synthetic data.
 
 | | What happened | Supplier received | Buyer got back |
