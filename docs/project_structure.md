@@ -87,7 +87,7 @@ landed/
     ISSUE_PLAN.md                 the phase-by-phase plan for contributor issues (none created)
 
   .github/workflows/ci.yml        roadmap check; fmt, clippy, tests, wasm build; verifier tests; app tests and build
-  .github/workflows/clerk.yml     asks the clerk every 15 minutes to finish what is due
+  .github/workflows/clerk.yml     asks the clerk on a schedule to finish what is due
   .github/workflows/pages.yml     builds the app and publishes it on GitHub Pages
 ```
 
