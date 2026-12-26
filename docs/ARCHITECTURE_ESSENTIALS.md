@@ -54,7 +54,7 @@ Rust, `soroban-sdk 30.0.0`, `#![no_std]`, `stellar-cli 30` | `proptest` + `scrip
 
 ## Known limits that shape design
 
-An order nobody calls is archived after about 7 days on testnet; it still reads, and the next transaction restores it at the caller's cost (tried with the clerk only). History comes from RPC events, kept about seven days. Testnet only. Unaudited. The app places one-line orders (the contract allows 20). With the real Varial extension, an order through a delivery claim to collect and take-back, and a cancel, have been clicked through; recording a count and disputes have not. Tested only with our own test token.
+An order nobody calls is archived after about 7 days on testnet; it still reads, and the next transaction restores it at the caller's cost (tried with the clerk only). History comes from RPC events, kept about seven days. Testnet only. Unaudited. The app places one-line orders (the contract allows 20). With the real Varial extension, an order through a delivery claim to collect and take-back, and a cancel, have been clicked through; on 26 December a count, the supplier's dispute and the arbiter's decision were too. Tested only with our own test token.
 
 ## Changing a decision here
 

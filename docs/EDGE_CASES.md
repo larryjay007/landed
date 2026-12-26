@@ -82,4 +82,4 @@ Everything that can go wrong with it is listed in [`CLERK.md`](CLERK.md#what-can
 
 - **Orders are public.** Labels, prices, quantities and addresses can be read by anyone (ROADMAP 7.3).
 - **Quality.** Landed counts quantity. A store keeper should count only goods they accept.
-- **The real Varial extension** has been clicked through for one order (placed, accepted, delivery claimed and answered, settled, collected, 24 December). Take-back and cancel were tried the same day. Recording a count directly and disputes have not been tried with it.
+- **The real Varial extension** has been clicked through for one order (placed, accepted, delivery claimed and answered, settled, collected, 24 December). Take-back and cancel were tried the same day. On 26 December (order 84) a count was recorded, the supplier disputed it and the arbiter decided. A dispute raised by the buyer has not been tried with it.
