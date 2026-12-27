@@ -29,6 +29,7 @@ the contract to act; if the app is wrong or stale, the contract refuses.
 | App tests | Vitest | pure logic: money formatting, who can do what |
 | Scenario runner | TypeScript (`scripts/scenarios/run.ts`) | runs ten orders on testnet and records every transaction |
 | CI | GitHub Actions: the roadmap check, `cargo fmt --check`, `clippy -D warnings`, `cargo test --locked`, `stellar contract build`, app tests and build | actions pinned to a commit SHA; `stellar-cli` pinned by version and SHA-256 |
+| Hosting | Vercel, the app and the clerk at one address (`app/vercel.json`); a second copy of the app on GitHub Pages | free, and every push to `main` publishes both |
 | Network | Stellar testnet, public RPC | zero cost |
 
 ## 3. System overview
