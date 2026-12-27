@@ -28,6 +28,7 @@
     "vitest": "4.1.12"
   },
   "overrides": {
+    "axios": "1.22.0",
     "@stellar/varial-sdk": {
       "semver": "7.8.6"
     }
