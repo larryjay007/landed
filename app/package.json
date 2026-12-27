@@ -8,7 +8,8 @@
     "demo": "npm install && vite --open",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "clerk:build": "vite build --config vite.clerk.config.ts && node server/pack.mjs",
+    "clerk:build": "vite build --config vite.clerk.config.ts",
+    "host:build": "npm run build && npm run clerk:build && node server/pack.mjs",
     "clerk": "npm run clerk:build && node server/local.mjs"
   },
   "dependencies": {

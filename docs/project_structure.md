@@ -28,7 +28,7 @@ landed/
 
   app/                            the web app (React + TypeScript + Vite) and the clerk's optional server
     package.json  vite.config.ts  tsconfig.json  index.html
-    vite.clerk.config.ts  vercel.json   how the clerk's server is built and hosted
+    vite.clerk.config.ts  vercel.json   how the app and the clerk's server are built and hosted
     public/                       copied into the site as they are: logo.svg, icon.svg (small sizes),
                                   card.png (shown when the link is shared)
     server/                       the clerk's server: main.ts wires it, handler.ts answers requests,
@@ -88,7 +88,7 @@ landed/
 
   .github/workflows/ci.yml        roadmap check; fmt, clippy, tests, wasm build; verifier tests; app tests and build
   .github/workflows/clerk.yml     asks the clerk on a schedule to finish what is due
-  .github/workflows/pages.yml     builds the app and publishes it on GitHub Pages
+  .github/workflows/pages.yml     builds the app and publishes a second copy on GitHub Pages
 ```
 
 ## Not in Git (by design)

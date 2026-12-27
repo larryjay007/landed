@@ -114,5 +114,5 @@ jobs:
         run: npm test
       - name: Type-check and build
         run: npm run build
-      - name: Build the clerk's server
-        run: npm run clerk:build
+      - name: Build the app and the clerk as they are hosted
+        run: VITE_CLERK_URL=/ npm run host:build

@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 
-/** Packs the clerk's server (server/) into one file with everything it needs. See server/pack.mjs. */
+/** Packs the clerk's server (server/) into one file with everything it needs. `npm run clerk` runs it; server/pack.mjs lays it out for hosting. */
 export default defineConfig({
   publicDir: false,
   build: {

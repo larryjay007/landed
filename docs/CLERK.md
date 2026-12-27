@@ -85,7 +85,8 @@ VITE_CLERK_URL=http://localhost:8787 npm run dev     # in another terminal
 ```
 
 Hosted: import the repository in Vercel with `app` as its root directory and add both secrets there. `app/vercel.json`
-does the rest. Then set the repository variable `CLERK_URL` to its address, and publish the app again.
+does the rest: it puts the app and the clerk at one address, and every push to `main` publishes both. Then set the
+repository variable `CLERK_URL` to that address, for the scheduled job and for the copy of the app on GitHub Pages.
 
 ## Not handled
 

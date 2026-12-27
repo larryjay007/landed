@@ -122,7 +122,7 @@ the demo. Do them after it.
 
 ## Phase 4: Operations
 
-- [ ] **4.1 (M)** A deploy workflow for the app to free static hosting.
+- [x] **4.1 (M)** A deploy workflow for the app to free static hosting. Done 2026-12-22 on GitHub Pages; since 2026-12-27 every push also publishes the app and the clerk together on Vercel, and CI builds them the same way.
 - [ ] **4.2 (M)** A CI check that the generated bindings match the contract's current interface.
 - [ ] **4.3 (M)** A CI check that `deployments/testnet.json` names addresses that exist on testnet and a wasm hash that is on chain.
 - [ ] **4.4 (S)** A manual workflow that re-runs the ten scenarios on testnet and uploads the result as an artifact.
@@ -204,6 +204,7 @@ AI may prepare or explain. It never decides a quantity or moves money on its own
 
 Newest first. One line per contribution: date, what changed, which item(s), who or what.
 
+- 2026-12-27: the app is hosted at the same address as the clerk. Item: 4.1 done.
 - 2026-12-26: ran the ten scenarios again on testnet and recorded the new transactions. Item: 0.6 done.
 - 2026-12-26: the store keeper's count, a dispute and the arbiter's decision clicked through with the real wallet. Item: 3.1.
 - 2026-12-26: said how often the clerk's scheduled job really runs. Item: 7.5.
