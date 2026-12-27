@@ -5,7 +5,7 @@ folder is added, moved or removed.
 
 ```
 landed/
-  README.md                       what it is, how to run, what is verified, what you must trust
+  README.md                       what it is, how to try it, what is verified, what you must trust
   AGENTS.md                       the rule every coding agent follows
   CLAUDE.md                       how a coding agent works in this repository
   ROADMAP.md                      the remaining work, by phase; updated by every contribution
@@ -83,6 +83,8 @@ landed/
     WALLET.md                     design note for using your own wallet
     CLERK.md                      design note for the clerk: what it may and may never do
     EDGE_CASES.md                 what can go wrong, what happens, and the evidence
+    CONTRACT.md                   every function, limit, event and error; an order from the command line
+    RUNNING.md                    running the app, building the contract, troubleshooting
     project_structure.md          this file
     ISSUE_PLAN.md                 the phase-by-phase plan for contributor issues (none created)
 

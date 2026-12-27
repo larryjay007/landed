@@ -204,6 +204,7 @@ AI may prepare or explain. It never decides a quantity or moves money on its own
 
 Newest first. One line per contribution: date, what changed, which item(s), who or what.
 
+- 2026-12-27: shorter README with a quick path for a visitor and why this is on Stellar; the contract reference and the build notes have their own pages; links point at the new address. Item: 0.5 (the README a stranger follows).
 - 2026-12-27: the app is hosted at the same address as the clerk. Item: 4.1 done.
 - 2026-12-26: ran the ten scenarios again on testnet and recorded the new transactions. Item: 0.6 done.
 - 2026-12-26: the store keeper's count, a dispute and the arbiter's decision clicked through with the real wallet. Item: 3.1.
