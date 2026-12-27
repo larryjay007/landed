@@ -123,12 +123,40 @@ Open **<https://landed-red.vercel.app/>**, press **Try the demo**, then **Set it
 accounts in your browser, which takes about twenty seconds, and you play all four people by switching tabs on the order
 page. The keys stay in your browser.
 
-| | |
-|---|---|
-| **1. Place the order** (buyer). Keep the defaults and press **Lock the money**. "Demo: minutes" gives 4 minutes to deliver, 1 to dispute a count and 2 for the arbiter.<br><br>![Placing an order](docs/images/2-place-an-order.jpg) | **2. Accept it** (supplier). The page switches you to the supplier. Press **Accept**.<br><br>![The supplier accepts](docs/images/3-supplier-accepts.jpg) |
-| **3. Count what arrived** (store keeper). Type **92** and press **Record the count**.<br><br>![The store keeper counts 92](docs/images/4-store-keeper-counts.jpg) | **Or tell the clerk**, in the box lower down: "100 arrived but 8 are broken" gets you a **Record 92** button. Nothing is recorded until you press it.<br><br>![The clerk offers to record 92](docs/images/4-ask-the-clerk-to-count.jpg) |
-| **4. The dispute window.** For one minute the buyer or the supplier can press **Dispute it**. Do nothing to let the count stand.<br><br>![Time to dispute](docs/images/5-time-to-dispute.jpg) | **5. The supplier is paid.** When the minute is up, wait about fifteen seconds and press nothing: the clerk makes the count final and the supplier has 9,200.<br><br>![The supplier has been paid for 92](docs/images/6-paid.jpg) |
-| **6. Take back the rest** (buyer). When the delivery time and the claim window are over, press **Take it back** and receive 800.<br><br>![A finished order](docs/images/7-finished.jpg) | **Every amount is read from the contract**, and each step links to its transaction on the explorer.<br><br>If the clerk cannot be reached, the page gives you **Settle** and then **Collect**, which do the same. |
+**1. Place the order (buyer).** Keep the defaults and press **Lock the money**. "Demo: minutes" gives 4 minutes to
+deliver, 1 minute to dispute a count and 2 minutes for the arbiter.
+
+![Placing an order](docs/images/2-place-an-order.jpg)
+
+**2. Accept it (supplier).** The page switches you to the supplier. Press **Accept**.
+
+**3. Count what arrived (store keeper).** Type **92** and press **Record the count**. Or tell the clerk, in the box
+lower down: "100 arrived but 8 are broken" gets you a **Record 92** button. Nothing is recorded until you press it.
+
+![The clerk offers to record 92](docs/images/4-ask-the-clerk-to-count.jpg)
+
+**4. Wait one minute.** The buyer or the supplier can press **Dispute it** in that time. Do nothing to let the count
+stand.
+
+**5. The supplier is paid.** About fifteen seconds after the minute is up, with nobody pressing anything, the clerk makes
+the count final and the supplier has 9,200. If the clerk cannot be reached, the page gives you **Settle** and then
+**Collect**, which do the same.
+
+![The supplier has been paid for 92](docs/images/6-paid.jpg)
+
+**6. Take back the rest (buyer).** When the delivery time and the claim window are over, press **Take it back** and
+receive 800. Every amount on the page is read from the contract, and each step links to its transaction.
+
+![A finished order](docs/images/7-finished.jpg)
+
+<details>
+<summary><b>The other three screens</b>: accepting, counting by hand, and the dispute window</summary>
+
+![The supplier accepts](docs/images/3-supplier-accepts.jpg)
+![The store keeper counts 92](docs/images/4-store-keeper-counts.jpg)
+![Time to dispute](docs/images/5-time-to-dispute.jpg)
+
+</details>
 
 ### Other things to try
 
@@ -203,7 +231,7 @@ The contract accepts any token that follows Stellar's token standard. It has not
 ## How it is built
 
 ```mermaid
-flowchart LR
+flowchart TD
   A[Web app in the browser] -->|signed calls| R[Stellar testnet RPC]
   R --> C[Landed contract]
   C -->|moves the money| T[TUSDC token]
