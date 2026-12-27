@@ -21,6 +21,7 @@
  * Usage:  npm install && npm run scenarios
  */
 import { readFileSync, writeFileSync } from 'node:fs'
+import { inspect } from 'node:util'
 import {
   Account,
   Asset,
@@ -364,6 +365,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(`\nFAILED: ${error instanceof Error ? error.message : error}`)
+  console.error(`\nFAILED: ${error instanceof Error ? error.message : inspect(error, { depth: 4 })}`)
   process.exit(1)
 })
