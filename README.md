@@ -194,9 +194,10 @@ deadline. Ship only after accepting.
 | 24 December 2026 | One order, start to finish | Accepted, the supplier claimed delivery, the store keeper answered 92 of 100, the supplier settled and collected 9,200, and the buyer took the last 800 back |
 | 24 December 2026 | An order nobody accepted | The buyer cancelled it |
 | 26 December 2026 | Order 84 | The store keeper recorded 92, the supplier disputed it, the arbiter decided 95 and 9,500 was paid |
+| 27 December 2026 | Order 96 | Placed from the app's present address: the wallet connected and the buyer locked 10,000 |
 
-A dispute raised by the **buyer** has not been tried with a wallet. Those runs used the app's earlier address,
-`larryjay007.github.io/landed`, which still works. Design: [`docs/WALLET.md`](docs/WALLET.md).
+A dispute raised by the **buyer** has not been tried with a wallet. The runs before
+27 December used the app's earlier address, `larryjay007.github.io/landed`, which still works. Design: [`docs/WALLET.md`](docs/WALLET.md).
 
 ## The clerk: where AI helps, and where it may not
 
