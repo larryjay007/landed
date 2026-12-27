@@ -15,6 +15,7 @@
 
 <p align="center">
   <b><a href="https://landed-stellar.vercel.app/">Open the live demo</a></b> ·
+  <b><a href="https://youtu.be/iNFO6nCMXwo">Watch the 2-minute video</a></b> ·
   <a href="#how-an-order-works">How it works</a> ·
   <a href="#see-it-on-testnet">Proof on testnet</a> ·
   <a href="#documentation">Documentation</a> ·
@@ -51,6 +52,7 @@ clearing agent or inspector who counts the goods. It suits goods you can count: 
 | If you have | Do this |
 |---|---|
 | **1 minute** | Open the [live demo](https://landed-stellar.vercel.app/) and look at the ten orders that already ran, each step linked to its transaction |
+| **2 minutes** | Watch the [demo video](https://youtu.be/iNFO6nCMXwo): one order from locked money to refund |
 | **5 minutes** | Press **Try the demo** and [play a whole order](#try-it-step-by-step). No wallet, no sign-up, no install |
 | **10 minutes** | [Use your own wallet](#use-your-own-wallet), with four accounts |
 | **A terminal** | [Check our claims](#check-our-claims) against the chain with one command, or [place an order from the command line](docs/CONTRACT.md#a-full-order-from-the-command-line) |

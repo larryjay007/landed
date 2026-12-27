@@ -48,7 +48,7 @@ Goal: a judge who clones the repository sees a working, honest, checkable projec
 - [x] **0.6 (S)** Re-run `npm run scenarios` once more from the final commit; commit the output; confirm the README table matches. Done 2026-12-26: all ten ran and `verify` passed; run again only if the contract or the scenarios change.
 - [ ] **0.7 (S)** Tag `v0.1.0` and write `CHANGELOG.md`.
 - [ ] **0.8 (S)** Feature freeze on 27 December: after that, only fixes found by 0.5.
-- [ ] **0.9 (S)** Submission text and, if time allows, a two-minute video (scenario B, the transaction on the explorer, the trust model in one sentence). The video uses a labelled synthetic voice.
+- [~] **0.9 (S)** Submission text and, if time allows, a two-minute video (scenario B, the transaction on the explorer, the trust model in one sentence). The video uses a labelled synthetic voice. 2026-12-27: video published and linked from the README; submission form not yet sent.
 - [ ] **0.10 (S)** Final read of the README against the chain: every address, hash and figure.
 - [x] **0.11 (S)** Retake the README's screenshots: they still show the wording from before 24 December. Done 2026-12-24, from order #73 on the live app.
 
@@ -204,6 +204,7 @@ AI may prepare or explain. It never decides a quantity or moves money on its own
 
 Newest first. One line per contribution: date, what changed, which item(s), who or what.
 
+- 2026-12-27: the demo video is public and linked from the README. Item: 0.9 started.
 - 2026-12-27: shorter README with a quick path for a visitor and why this is on Stellar; the contract reference and the build notes have their own pages; links point at the new address. Item: 0.5 (the README a stranger follows).
 - 2026-12-27: the app is hosted at the same address as the clerk. Item: 4.1 done.
 - 2026-12-26: ran the ten scenarios again on testnet and recorded the new transactions. Item: 0.6 done.
