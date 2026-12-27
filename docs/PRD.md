@@ -90,7 +90,7 @@ Status: **Built** (in the contract or app, with tests and testnet evidence), **P
 | FR-13 | Ten scenarios run on testnet with transaction hashes | Built (`deployments/scenarios.json`) |
 | FR-14 | Connect a real wallet in the app | Built with Varial; clicked through with the real extension on 24 and 26 December, including a count, a dispute and a decision (`docs/WALLET.md`) |
 | FR-15 | Multi-line orders in the app | **Not built** |
-| FR-16 | A hosted link to the app | Built (<https://landed-red.vercel.app/>, with a second copy at <https://larryjay007.github.io/landed/>) |
+| FR-16 | A hosted link to the app | Built (<https://landed-stellar.vercel.app/>, with a second copy at <https://larryjay007.github.io/landed/>) |
 | FR-17 | One command that re-reads the recorded scenarios from testnet and checks every figure the README states | Built (`npm run verify` in `scripts/scenarios`) |
 | FR-18 | Show an order's history for longer than the RPC keeps events (about seven days) | **Not built** |
 | FR-19 | Restore an order whose ledger entry has expired | The network restores it on the next transaction: seen with the clerk on 26 December, not yet tried from a wallet or a page button |

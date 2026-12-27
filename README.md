@@ -8,13 +8,13 @@
 
 <p align="center">
   <a href="https://github.com/larryjay007/landed/actions/workflows/ci.yml"><img src="https://github.com/larryjay007/landed/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://landed-red.vercel.app/"><img src="https://img.shields.io/badge/demo-live-0f6b45" alt="Live demo"></a>
+  <a href="https://landed-stellar.vercel.app/"><img src="https://img.shields.io/badge/demo-live-0f6b45" alt="Live demo"></a>
   <img src="https://img.shields.io/badge/network-Stellar%20testnet-blue" alt="Network: Stellar testnet">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-lightgrey" alt="Licence: Apache-2.0"></a>
 </p>
 
 <p align="center">
-  <b><a href="https://landed-red.vercel.app/">Open the live demo</a></b> ·
+  <b><a href="https://landed-stellar.vercel.app/">Open the live demo</a></b> ·
   <a href="#how-an-order-works">How it works</a> ·
   <a href="#see-it-on-testnet">Proof on testnet</a> ·
   <a href="#documentation">Documentation</a> ·
@@ -50,7 +50,7 @@ clearing agent or inspector who counts the goods. It suits goods you can count: 
 
 | If you have | Do this |
 |---|---|
-| **1 minute** | Open the [live demo](https://landed-red.vercel.app/) and look at the ten orders that already ran, each step linked to its transaction |
+| **1 minute** | Open the [live demo](https://landed-stellar.vercel.app/) and look at the ten orders that already ran, each step linked to its transaction |
 | **5 minutes** | Press **Try the demo** and [play a whole order](#try-it-step-by-step). No wallet, no sign-up, no install |
 | **10 minutes** | [Use your own wallet](#use-your-own-wallet), with four accounts |
 | **A terminal** | [Check our claims](#check-our-claims) against the chain with one command, or [place an order from the command line](docs/CONTRACT.md#a-full-order-from-the-command-line) |
@@ -119,7 +119,7 @@ Every function, limit, event and error code: [`docs/CONTRACT.md`](docs/CONTRACT.
 
 ## Try it, step by step
 
-Open **<https://landed-red.vercel.app/>**, press **Try the demo**, then **Set it up**. The page makes four testnet
+Open **<https://landed-stellar.vercel.app/>**, press **Try the demo**, then **Set it up**. The page makes four testnet
 accounts in your browser, which takes about twenty seconds, and you play all four people by switching tabs on the order
 page. The keys stay in your browser.
 
@@ -178,7 +178,7 @@ For four real people, or four accounts of your own.
 1. Install [Varial](https://varialwallet.com) (called Freighter until October 2026) and switch it to **Testnet**.
 2. Collect the other three addresses (they start with `G`): your **supplier**, your **store keeper** and an
    **arbiter**.
-3. Open [the app](https://landed-red.vercel.app/#/wallet), press **Connect wallet**, and follow the prompts:
+3. Open [the app](https://landed-stellar.vercel.app/#/wallet), press **Connect wallet**, and follow the prompts:
    free test XLM for fees, adding the test dollar (TUSDC), and claiming some from the faucet.
 4. Fill in the order, choose the time limits, and press **Lock the money**.
 5. Press **Copy the link to this order** and send it to the other three. Each opens it, connects their own wallet,
@@ -275,7 +275,7 @@ These ten orders ran as real transactions on Stellar testnet on 26 December 2026
 | J | 92 arrive, supplier's account is limited to 1 dollar that day, they collect later | 9,200 | 800 |
 
 Every step of each one, with its transaction hash, is in
-[deployments/scenarios.json](deployments/scenarios.json) and on the [app's home page](https://landed-red.vercel.app/). Put a hash after
+[deployments/scenarios.json](deployments/scenarios.json) and on the [app's home page](https://landed-stellar.vercel.app/). Put a hash after
 `https://stellar.expert/explorer/testnet/tx/` to see it.
 
 ## Check our claims

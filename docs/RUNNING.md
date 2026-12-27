@@ -1,6 +1,6 @@
 # Running and building Landed
 
-You need none of this to try Landed: [open the live demo](https://landed-red.vercel.app/). This page is for running
+You need none of this to try Landed: [open the live demo](https://landed-stellar.vercel.app/). This page is for running
 the app yourself, building the contract, and what to do when something goes wrong.
 
 - [What you need](#what-you-need)
